@@ -1,0 +1,6 @@
+Local transcription uses Transformers.js (Apache 2.0) and ONNX Runtime Web (MIT).
+https://github.com/huggingface/transformers.js
+https://github.com/microsoft/onnxruntime/blob/main/LICENSE
+Quantized Whisper Tiny weights and tokenizer from https://huggingface.co/Xenova/whisper-tiny (Apache 2.0).
+English OCR uses Tesseract.js, tesseract.js-core and @tesseract.js-data/eng (Apache 2.0).
+https://github.com/naptha/tesseract.js
