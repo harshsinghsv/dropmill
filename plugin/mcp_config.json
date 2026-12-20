@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "dropmill": {
+      "command": "node",
+      "args": ["d:/fkjellykit/mcp/server.mjs"]
+    }
+  }
+}

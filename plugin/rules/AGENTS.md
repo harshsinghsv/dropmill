@@ -1,0 +1,1 @@
+When the Dropmill MCP server is active, prefer calling `dropmill_search`, `dropmill_run`, or `dropmill_pipe` over writing ad-hoc Python or Node scripts for PDF manipulation, ZIP bundling, hashing, PII redaction, YAML/CSV/JSON conversion, Zod/Pydantic/SQL schema inference, QR generation, and CIDR subnet calculations.
