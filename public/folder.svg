@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 220" fill="none">
+ <defs>
+  <linearGradient id="back" x2="0" y2="1"><stop stop-color="#6e9dff"/><stop offset="1" stop-color="#264acd"/></linearGradient>
+  <linearGradient id="front" x2=".2" y2="1"><stop stop-color="#91c2ff"/><stop offset=".46" stop-color="#6296ff"/><stop offset="1" stop-color="#3b67ee"/></linearGradient>
+  <filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="6"/></filter>
+  <filter id="card" x="-50%" y="-50%" width="200%" height="200%"><feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#173289" flood-opacity=".2"/></filter>
+ </defs>
+ <ellipse cx="181" cy="191" rx="88" ry="6" fill="#294fbe" opacity=".21" filter="url(#soft)"/>
+ <g transform="rotate(-6 180 115)">
+  <path d="M88 174V65Q88 52 101 52H148Q156 52 160 59L167 69H248Q261 69 261 82V174Q261 187 248 187H101Q88 187 88 174" fill="url(#back)" stroke="#416fe6"/>
+  <g filter="url(#card)" transform="rotate(-13 144 97)">
+   <rect x="112" y="36" width="76" height="91" rx="8" fill="white"/>
+   <rect x="119" y="43" width="62" height="55" rx="4" fill="#dce8ff"/>
+   <circle cx="135" cy="57" r="7" fill="#ffb645"/>
+   <path d="M119 88L138 70L151 82L166 59L181 76V98H119" fill="#7fa9ff"/>
+   <path d="M119 90L142 78L158 90L181 78V98H119" fill="#4773ed"/>
+  </g>
+  <g filter="url(#card)" transform="rotate(16 213 85)">
+   <path d="M171 124V35Q171 27 179 27H232L254 49V124Z" fill="white"/>
+   <path d="M232 27V42Q232 49 239 49H254" fill="#d4dff7"/>
+   <path d="M185 48H214" stroke="#fd806c" stroke-width="7" stroke-linecap="round"/>
+   <path d="M185 63H239M185 74H239M185 85H222" stroke="#c5d0e7" stroke-width="4" stroke-linecap="round"/>
+  </g>
+  <path d="M89 172L98 104Q100 92 113 92H260Q273 92 271 105L261 174Q259 187 246 187H102Q87 187 89 172" fill="url(#front)" stroke="#487cf5"/>
+  <path d="M99 105Q101 93 114 93H260Q271 93 270 104" stroke="#c2ddff" stroke-width="2"/>
+  <path d="M167 139H191M179 127V151" stroke="white" stroke-width="5" stroke-linecap="round"/>
+ </g>
+ <path d="M72 99C7 85 26 152 68 135C89 127 59 107 44 158M282 103C321 100 336 59 311 64C287 69 301 109 345 80" stroke="#7495ef" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="4 6"/>
+ <path d="M65 43V61M56 52H74M301 136V148M295 142H307" stroke="#759dfb" stroke-width="3" stroke-linecap="round"/>
+ <path d="M243 153L257 192L263 177L280 175Z" stroke="white" stroke-width="3" stroke-linejoin="round" fill="#263b74" filter="url(#card)"/>
+</svg>

@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" fill="none">
+  <title>Dropmill</title>
+  <defs>
+    <clipPath id="drop">
+      <path d="M32 1C36 7 57 26 57 39a25 25 0 1 1-50 0C7 26 28 7 32 1Z"/>
+    </clipPath>
+    <linearGradient id="crest" x1="35" y1="1" x2="15" y2="39" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#28D6E5"/>
+      <stop offset="1" stop-color="#049EEB"/>
+    </linearGradient>
+    <linearGradient id="turn" x1="46" y1="15" x2="38" y2="64" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#279EFF"/>
+      <stop offset="1" stop-color="#395AFF"/>
+    </linearGradient>
+  </defs>
+  <g clip-path="url(#drop)">
+    <path fill="url(#crest)" d="M0 0H44C45 23 31 38 0 38Z"/>
+    <path fill="url(#turn)" d="M48 7L69 28V64L38 67Q22 53 36 34Q47 24 48 7Z"/>
+    <path fill="#7559F5" d="M0 42Q17 43 28 39Q20 52 32 67H0Z"/>
+  </g>
+</svg>
