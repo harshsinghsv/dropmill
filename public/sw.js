@@ -1,5 +1,5 @@
 /* Dropmill Offline Service Worker — v7 cache-busting offline asset handler. */
-const CACHE_NAME = "dropmill-v7";
+const CACHE_NAME = "dropmill-v8";
 const PRECACHE_URLS = ["/", "/index.html", "/manifest.webmanifest", "/dropmill-d.svg", "/dropmill-d-180.png", "/dropmill-d-192.png", "/dropmill-d-512.png", "/dropmill-d-maskable.png", "/folder.svg"];
 
 self.addEventListener("install", (event) => {

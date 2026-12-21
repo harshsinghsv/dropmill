@@ -30,11 +30,12 @@ import {
 } from "lucide-react";
 import { DropmillLogo } from "./components/DropmillLogo";
 import { AnimatePresence, motion } from "motion/react";
-import { useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import {
   CATEGORIES,
   getCategory,
   getTool,
+  preloadToolModule,
   TOOLS,
   toolsInCategory,
   type CategoryMeta,
@@ -55,13 +56,16 @@ import {
 } from "@/lib/storage";
 import { formatBytes } from "@/lib/sniffer";
 import { SmartDropBento } from "./components/SmartDropBento";
-import { StudioDrawer } from "./components/StudioDrawer";
-import { CommandPalette } from "./components/CommandPalette";
-import { PipelinesView } from "./components/PipelinesView";
-import { ConnectAiView } from "./components/ConnectAiView";
-import { OfflineView } from "./components/OfflineView";
 import { categoryIcon, ToolCardWidget } from "./components/ToolCardWidget";
 import type { HandoffPayload } from "@/engines/types";
+
+const loadStudioDrawer = () => import("./components/StudioDrawer").then((m) => ({ default: m.StudioDrawer }));
+const loadCommandPalette = () => import("./components/CommandPalette").then((m) => ({ default: m.CommandPalette }));
+const StudioDrawer = lazy(loadStudioDrawer);
+const CommandPalette = lazy(loadCommandPalette);
+const PipelinesView = lazy(() => import("./components/PipelinesView").then((m) => ({ default: m.PipelinesView })));
+const ConnectAiView = lazy(() => import("./components/ConnectAiView").then((m) => ({ default: m.ConnectAiView })));
+const OfflineView = lazy(() => import("./components/OfflineView").then((m) => ({ default: m.OfflineView })));
 
 type Page = "toolbox" | "pipelines" | "ai" | "offline";
 
@@ -100,6 +104,16 @@ export function App() {
     loadRecents().then(setRecents);
     loadRecentFiles().then(setRecentFiles);
 
+    const warm = () => {
+      void loadStudioDrawer();
+      void loadCommandPalette();
+      void import("./tools/_engines/resolveEngine");
+    };
+    const idleId =
+      typeof window.requestIdleCallback === "function"
+        ? window.requestIdleCallback(warm, { timeout: 1200 })
+        : globalThis.setTimeout(warm, 350);
+
     const openFromHash = () => {
       const h = window.location.hash;
 
@@ -114,7 +128,14 @@ export function App() {
     };
     openFromHash();
     window.addEventListener("hashchange", openFromHash);
-    return () => window.removeEventListener("hashchange", openFromHash);
+    return () => {
+      window.removeEventListener("hashchange", openFromHash);
+      if (typeof window.cancelIdleCallback === "function" && typeof idleId === "number") {
+        window.cancelIdleCallback(idleId);
+      } else {
+        globalThis.clearTimeout(idleId as number);
+      }
+    };
   }, []);
 
   useEffect(() => {
@@ -236,7 +257,9 @@ export function App() {
                   <h1>Pipelines</h1>
                   <p>Choose a recipe to process images or PDFs in one pass.</p>
                   <div className="mt-6">
-                    <PipelinesView />
+                    <Suspense fallback={<div className="py-12 text-center text-[13px] text-tertiary">Loading pipelines…</div>}>
+                      <PipelinesView />
+                    </Suspense>
                   </div>
                 </section>
               ) : page === "ai" ? (
@@ -244,12 +267,14 @@ export function App() {
                   <h1>Connect AI</h1>
                   <p>Set up a local MCP server for your AI client, then explore example requests.</p>
                   <div className="mt-6">
-                    <ConnectAiView
-                      onOpenTool={(id) => {
-                        const t = getTool(id);
-                        if (t) openTool(t);
-                      }}
-                    />
+                    <Suspense fallback={<div className="py-12 text-center text-[13px] text-tertiary">Loading Connect AI…</div>}>
+                      <ConnectAiView
+                        onOpenTool={(id) => {
+                          const t = getTool(id);
+                          if (t) openTool(t);
+                        }}
+                      />
+                    </Suspense>
                   </div>
                 </section>
               ) : page === "offline" ? (
@@ -257,14 +282,16 @@ export function App() {
                   <h1>Offline & privacy</h1>
                   <p>Manage data saved by Dropmill and check what’s available without a connection.</p>
                   <div className="mt-6">
-                    <OfflineView
-                      onCleared={() => {
-                        setFavorites([]);
-                        setOpenTabs([]);
-                        setRecents([]);
-                        setRecentFiles([]);
-                      }}
-                    />
+                    <Suspense fallback={<div className="py-12 text-center text-[13px] text-tertiary">Loading offline settings…</div>}>
+                      <OfflineView
+                        onCleared={() => {
+                          setFavorites([]);
+                          setOpenTabs([]);
+                          setRecents([]);
+                          setRecentFiles([]);
+                        }}
+                      />
+                    </Suspense>
                   </div>
                 </section>
               ) : (
@@ -324,25 +351,29 @@ export function App() {
       </div>
       <AnimatePresence>
         {activeTool ? (
-          <StudioDrawer
-            key={activeTool.id}
-            tool={activeTool}
-            splitTool={splitTool}
-            handoff={handoff}
-            isFavorite={favorites.includes(activeTool.id)}
-            onToggleFavorite={toggleFav}
-            onSelectTool={(t, p) => openTool(t, p)}
-            onPinSplit={(t) => setSplitTool(t)}
-            onUnpinSplit={() => setSplitTool(null)}
-            onClose={closeStudio}
-            onSearch={() => setPaletteOpen(true)}
-          />
+          <Suspense fallback={null}>
+            <StudioDrawer
+              key={activeTool.id}
+              tool={activeTool}
+              splitTool={splitTool}
+              handoff={handoff}
+              isFavorite={favorites.includes(activeTool.id)}
+              onToggleFavorite={toggleFav}
+              onSelectTool={(t, p) => openTool(t, p)}
+              onPinSplit={(t) => setSplitTool(t)}
+              onUnpinSplit={() => setSplitTool(null)}
+              onClose={closeStudio}
+              onSearch={() => setPaletteOpen(true)}
+            />
+          </Suspense>
         ) : null}
       </AnimatePresence>
 
       <AnimatePresence>
         {paletteOpen ? (
-          <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} onSelectTool={(t) => openTool(t)} />
+          <Suspense fallback={null}>
+            <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} onSelectTool={(t) => openTool(t)} />
+          </Suspense>
         ) : null}
       </AnimatePresence>
     </div>
@@ -571,7 +602,12 @@ function HeroBento({
               const tool = getTool(id);
               return (
                 tool && (
-                  <button key={id} onClick={() => onOpenTool(tool)}>
+                  <button
+                    key={id}
+                    onMouseEnter={() => preloadToolModule(tool.category, tool.id, tool.impl)}
+                    onFocus={() => preloadToolModule(tool.category, tool.id, tool.impl)}
+                    onClick={() => onOpenTool(tool)}
+                  >
                     <span style={{ color }}>
                       <Icon size={20} />
                     </span>
@@ -584,7 +620,13 @@ function HeroBento({
           : featured.map((tool) => {
               const Icon = categoryIcon(tool.category);
               return (
-                <button key={tool.id} data-tone={tool.accent} onClick={() => onOpenTool(tool)}>
+                <button
+                  key={tool.id}
+                  data-tone={tool.accent}
+                  onMouseEnter={() => preloadToolModule(tool.category, tool.id, tool.impl)}
+                  onFocus={() => preloadToolModule(tool.category, tool.id, tool.impl)}
+                  onClick={() => onOpenTool(tool)}
+                >
                   <span>
                     <Icon />
                   </span>

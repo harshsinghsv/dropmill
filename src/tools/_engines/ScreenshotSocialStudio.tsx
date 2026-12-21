@@ -208,59 +208,68 @@ export function ScreenshotSocialStudio({ meta, initialData, onPipe }: ToolCompon
 
   return (
     <div className="space-y-4">
-      <FileDropZone
-        accept="image/*"
-        label={files.length ? `${files[0].name} (${imgEl?.naturalWidth ?? 0}×${imgEl?.naturalHeight ?? 0})` : "Drop a screenshot to frame, style & annotate"}
-        hint="Add macOS chrome, gradients, drop shadows, rounded corners, highlights & redaction boxes"
-        onFiles={(f) => setFiles(f)}
-      />
+      <div className="studio-columns">
+        <SectionCard
+          title="Screenshot & frame controls"
+          right={
+            !files.length ? (
+              <button
+                type="button"
+                onClick={() => createSampleImageFile("sample-screenshot.png").then((f) => setFiles([f]))}
+                className={BTN_SECONDARY}
+              >
+                Try Sample Screenshot
+              </button>
+            ) : null
+          }
+        >
+          <div className="voice-input">
+            <FileDropZone
+              accept="image/*"
+              label={files.length ? `${files[0].name} (${imgEl?.naturalWidth ?? 0}×${imgEl?.naturalHeight ?? 0})` : "Drop a screenshot to frame, style & annotate"}
+              hint="macOS chrome, gradients, shadows, rounded corners, highlights & redaction boxes"
+              onFiles={(f) => setFiles(f)}
+            />
 
-      {!files.length && (
-        <div className="flex justify-end">
-          <button
-            type="button"
-            onClick={() => createSampleImageFile("sample-screenshot.png").then((f) => setFiles([f]))}
-            className={BTN_SECONDARY}
-          >
-            Try Sample Screenshot
-          </button>
-        </div>
-      )}
-
-      {imgEl && (
-        <>
-          <SectionCard title="Backdrop Theme">
-            <div className="flex flex-wrap gap-2">
-              {BG_PRESETS.map((b) => (
-                <button
-                  key={b.id}
-                  type="button"
-                  onClick={() => setBgId(b.id)}
-                  className={`inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-[11.5px] font-medium border cursor-pointer ${
-                    bgId === b.id ? "border-[var(--ios-blue)] bg-[var(--ios-blue)]/10 text-foreground" : "border-black/10 dark:border-white/10 text-secondary"
-                  }`}
-                >
-                  <span
-                    className={`size-3.5 rounded-full border border-black/15 ${b.id === "transparent" ? "checkerboard" : ""}`}
-                    style={b.c1 ? { background: `linear-gradient(135deg, ${b.c1}, ${b.c2})` } : undefined}
-                  />
-                  {b.label}
-                </button>
-              ))}
+            <div>
+              <div className="mb-1.5 text-[12px] font-medium text-muted-foreground">Backdrop Theme</div>
+              <div className="flex flex-wrap gap-2">
+                {BG_PRESETS.map((b) => (
+                  <button
+                    key={b.id}
+                    type="button"
+                    onClick={() => setBgId(b.id)}
+                    className={`inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-[11.5px] font-medium border cursor-pointer ${
+                      bgId === b.id ? "border-[var(--ios-blue)] bg-[var(--ios-blue)]/10 text-foreground" : "border-black/10 dark:border-white/10 text-secondary"
+                    }`}
+                  >
+                    <span
+                      className={`size-3.5 rounded-full border border-black/15 ${b.id === "transparent" ? "checkerboard" : ""}`}
+                      style={b.c1 ? { background: `linear-gradient(135deg, ${b.c1}, ${b.c2})` } : undefined}
+                    />
+                    {b.label}
+                  </button>
+                ))}
+              </div>
             </div>
-          </SectionCard>
 
-          <div className="grid grid-cols-1 @md:grid-cols-2 gap-3">
-            <SectionCard title={`Padding (${padding}px)`}>
-              <input type="range" min={0} max={120} value={padding} onChange={(e) => setPadding(Number(e.target.value))} className={RANGE_CLS} />
-            </SectionCard>
-            <SectionCard title={`Corner Radius (${radius}px)`}>
-              <input type="range" min={0} max={36} value={radius} onChange={(e) => setRadius(Number(e.target.value))} className={RANGE_CLS} />
-            </SectionCard>
-            <SectionCard title={`Shadow Depth (${shadow}px)`}>
-              <input type="range" min={0} max={64} value={shadow} onChange={(e) => setShadow(Number(e.target.value))} className={RANGE_CLS} />
-            </SectionCard>
-            <SectionCard title="Window Frame & Aspect">
+            <div className="grid grid-cols-1 @md:grid-cols-3 gap-3">
+              <label className="block text-[12px] font-medium text-foreground">
+                Padding ({padding}px)
+                <input type="range" min={0} max={120} value={padding} onChange={(e) => setPadding(Number(e.target.value))} className={RANGE_CLS + " mt-1 block"} />
+              </label>
+              <label className="block text-[12px] font-medium text-foreground">
+                Corner ({radius}px)
+                <input type="range" min={0} max={36} value={radius} onChange={(e) => setRadius(Number(e.target.value))} className={RANGE_CLS + " mt-1 block"} />
+              </label>
+              <label className="block text-[12px] font-medium text-foreground">
+                Shadow ({shadow}px)
+                <input type="range" min={0} max={64} value={shadow} onChange={(e) => setShadow(Number(e.target.value))} className={RANGE_CLS + " mt-1 block"} />
+              </label>
+            </div>
+
+            <div>
+              <div className="mb-1.5 text-[12px] font-medium text-muted-foreground">Window Frame & Aspect</div>
               <div className="flex flex-wrap gap-1.5">
                 {(["mac-dark", "mac-light", "none"] as const).map((m) => (
                   <button key={m} type="button" onClick={() => setChrome(m)} className={chrome === m ? BTN_PRIMARY : BTN_SECONDARY}>
@@ -273,11 +282,10 @@ export function ScreenshotSocialStudio({ meta, initialData, onPipe }: ToolCompon
                   </button>
                 ))}
               </div>
-            </SectionCard>
-          </div>
+            </div>
 
-          <div className="grid grid-cols-1 @md:grid-cols-2 gap-3">
-            <SectionCard title="Canvas Annotations (Drag on preview)">
+            <div>
+              <div className="mb-1.5 text-[12px] font-medium text-muted-foreground">Canvas Annotations (Drag on preview)</div>
               <div className="flex flex-wrap gap-1.5">
                 <button type="button" onClick={() => setAnnotTool("none")} className={annotTool === "none" ? BTN_PRIMARY : BTN_SECONDARY}>Pan/View</button>
                 <button type="button" onClick={() => setAnnotTool("box")} className={annotTool === "box" ? BTN_PRIMARY : BTN_SECONDARY}>Red Highlight</button>
@@ -286,24 +294,30 @@ export function ScreenshotSocialStudio({ meta, initialData, onPipe }: ToolCompon
                   <button type="button" onClick={() => setAnnotations((a) => a.slice(0, -1))} className={BTN_SECONDARY}>Undo</button>
                 )}
               </div>
-            </SectionCard>
-            <SectionCard title="Footer Caption (Optional)">
-              <input value={caption} onChange={(e) => setCaption(e.target.value)} placeholder="Add callout caption below frame…" className={INPUT_CLS} />
-            </SectionCard>
-          </div>
+            </div>
 
-          <SectionCard
-            title="Live Framed Composition"
-            right={
+            <label className="block text-[12px] font-medium text-muted-foreground">
+              Footer Caption (Optional)
+              <input value={caption} onChange={(e) => setCaption(e.target.value)} placeholder="Add callout caption below frame…" className={INPUT_CLS + " mt-1.5"} />
+            </label>
+          </div>
+        </SectionCard>
+
+        <SectionCard
+          title="Live Framed Composition"
+          right={
+            imgEl ? (
               <div className="flex flex-wrap gap-2">
                 <button type="button" onClick={() => exportPng(true)} className={BTN_SECONDARY}>
                   {copiedImg ? "Copied PNG" : "Copy PNG"}
                 </button>
                 <DownloadButton label="Download PNG" onClick={() => exportPng(false)} />
               </div>
-            }
-          >
-            <div className="checkerboard overflow-hidden rounded-xl border border-black/10 dark:border-white/10 p-2">
+            ) : null
+          }
+        >
+          {imgEl ? (
+            <div className="checkerboard flex flex-1 min-h-[320px] items-center justify-center overflow-hidden rounded-xl border border-black/10 dark:border-white/10 p-2">
               <canvas
                 ref={canvasRef}
                 onPointerDown={(e) => {
@@ -321,21 +335,25 @@ export function ScreenshotSocialStudio({ meta, initialData, onPipe }: ToolCompon
                     setAnnotations((prev) => [...prev, { kind: annotTool, x: Math.min(s.x, end.x), y: Math.min(s.y, end.y), w, h }]);
                   }
                 }}
-                className={`max-h-[420px] w-full rounded-lg object-contain ${annotTool !== "none" ? "cursor-crosshair" : ""}`}
+                className={`max-h-[440px] w-full rounded-lg object-contain ${annotTool !== "none" ? "cursor-crosshair" : ""}`}
               />
             </div>
-          </SectionCard>
+          ) : (
+            <div className="editor-surface flex flex-1 min-h-[320px] items-center justify-center p-6 text-center text-[13px] text-secondary">
+              Drop a screenshot on the left (or click Try Sample Screenshot) to frame, annotate & export PNG.
+            </div>
+          )}
+        </SectionCard>
+      </div>
 
-          <PipeBar
-            targets={[
-              { id: "offline-ocr", label: "Extract Text (OCR)" },
-              { id: "images-to-pdf", label: "Export to PDF" },
-            ]}
-            onPipe={onPipe}
-            getPayload={() => ({ files })}
-          />
-        </>
-      )}
+      <PipeBar
+        targets={[
+          { id: "offline-ocr", label: "Extract Text (OCR)" },
+          { id: "images-to-pdf", label: "Export to PDF" },
+        ]}
+        onPipe={onPipe}
+        getPayload={() => ({ files })}
+      />
     </div>
   );
 }

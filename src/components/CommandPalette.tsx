@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "motion/react";
 import { Checkmark16Regular, Flash16Regular, Search16Regular } from "@fluentui/react-icons";
-import { searchTools, type ToolEntry } from "@/catalog/tools";
+import { preloadToolModule, searchTools, type ToolEntry } from "@/catalog/tools";
 import { evaluateInlineQuery } from "@/lib/inline-eval";
 
 export function CommandPalette({
@@ -113,7 +113,11 @@ export function CommandPalette({
             <button
               key={t.id}
               type="button"
-              onMouseMove={() => setIndex(i)}
+              onMouseMove={() => {
+                setIndex(i);
+                preloadToolModule(t.category, t.id, t.impl);
+              }}
+              onFocus={() => preloadToolModule(t.category, t.id, t.impl)}
               onClick={() => {
                 onSelectTool(t);
                 onClose();

@@ -1,6 +1,4 @@
-import { useMemo, useState } from "react";
-import katex from "katex";
-import "katex/dist/katex.min.css";
+import { useEffect, useMemo, useState } from "react";
 import { cleanText, convertCase, fancyTransform, generateLorem, redactPii } from "@/engines/text-transforms";
 import type { ToolComponentProps } from "@/engines/types";
 import {
@@ -65,13 +63,21 @@ export function TextAndMarkdownView({ meta, initialData, onPipe }: ToolComponent
     return { words, chars, charsNoSpaces, lines, sentences, readingMin };
   }, [text]);
 
-  const katexHtml = useMemo(() => {
-    if (impl !== "latex-editor") return "";
-    try {
-      return katex.renderToString(text, { displayMode: true, throwOnError: false });
-    } catch {
-      return "Invalid LaTeX";
-    }
+  const [katexHtml, setKatexHtml] = useState("");
+  useEffect(() => {
+    if (impl !== "latex-editor") return;
+    let cancelled = false;
+    Promise.all([import("katex"), import("katex/dist/katex.min.css")]).then(([mod]) => {
+      if (cancelled) return;
+      try {
+        setKatexHtml(mod.default.renderToString(text, { displayMode: true, throwOnError: false }));
+      } catch {
+        setKatexHtml("Invalid LaTeX");
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [impl, text]);
 
   if (impl === "latex-editor") {
@@ -123,22 +129,28 @@ export function TextAndMarkdownView({ meta, initialData, onPipe }: ToolComponent
   if (impl === "lorem-ipsum") {
     const out = generateLorem(loremParas);
     return (
-      <div className="space-y-4">
-        <SectionCard title="Paragraphs">
-          <div className="flex items-center gap-3">
-            <input
-              type="range"
-              min={1}
-              max={15}
-              value={loremParas}
-              onChange={(e) => setLoremParas(Number(e.target.value))}
-              className="min-w-0 flex-1"
-            />
-            <span className="text-[12.5px] font-semibold tabular-nums">{loremParas}</span>
+      <div className="studio-columns">
+        <SectionCard title="Placeholder controls">
+          <div className="space-y-4">
+            <label className="block text-[12.5px] font-medium text-foreground">
+              Paragraphs ({loremParas})
+              <input
+                type="range"
+                min={1}
+                max={15}
+                value={loremParas}
+                onChange={(e) => setLoremParas(Number(e.target.value))}
+                className="mt-2 block min-w-0 w-full accent-[var(--ios-blue)] cursor-pointer"
+              />
+            </label>
+            <div className="grid grid-cols-2 gap-2.5">
+              <StatTile label="Paragraphs" value={loremParas} />
+              <StatTile label="Words" value={out.trim().split(/\s+/).length} />
+            </div>
           </div>
         </SectionCard>
         <SectionCard title="Generated Placeholder Copy" right={<CopyButton value={out} />}>
-          <textarea readOnly value={out} className={TEXTAREA_CLS} />
+          <textarea readOnly value={out} className={TEXTAREA_CLS + " min-h-[280px]"} />
         </SectionCard>
       </div>
     );

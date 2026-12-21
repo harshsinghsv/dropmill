@@ -13,15 +13,19 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks(id) {
-          if (id.includes("node_modules/pdfjs-dist")) return "vendor-pdfjs";
-          if (id.includes("node_modules/pdf-lib")) return "vendor-pdf";
-          if (id.includes("node_modules/tesseract")) return "vendor-ocr";
-          if (id.includes("node_modules/mermaid")) return "vendor-mermaid";
-          if (id.includes("node_modules/katex")) return "vendor-katex";
-          if (id.includes("node_modules/fflate")) return "vendor-zip";
-          if (id.includes("node_modules/recharts")) return "vendor-charts";
-          if (id.includes("node_modules/antd") || id.includes("@ant-design")) return "vendor-antd";
-          if (id.includes("node_modules/react") || id.includes("node_modules/motion")) return "vendor-react";
+          const p = id.replace(/\\/g, "/");
+          if (p.includes("vite/preload-helper") || p.includes("commonjsHelpers")) return undefined;
+          if (p.includes("/node_modules/dompurify/")) return "vendor-sanitize";
+          if (p.includes("/node_modules/pdfjs-dist/")) return "vendor-pdfjs";
+          if (p.includes("/node_modules/pdf-lib/")) return "vendor-pdf";
+          if (p.includes("/node_modules/tesseract")) return "vendor-ocr";
+          if (p.includes("/node_modules/katex/")) return "vendor-katex";
+          if (p.includes("/node_modules/fflate/")) return "vendor-zip";
+          if (p.includes("/node_modules/recharts/")) return "vendor-charts";
+          if (p.includes("/node_modules/antd/") || p.includes("@ant-design")) return "vendor-antd";
+          if (p.includes("/node_modules/react/") || p.includes("/node_modules/react-dom/") || p.includes("/node_modules/motion/")) {
+            return "vendor-react";
+          }
           return undefined;
         },
       },

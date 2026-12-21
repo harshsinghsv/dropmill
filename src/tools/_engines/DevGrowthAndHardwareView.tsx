@@ -72,43 +72,50 @@ function TailwindPaletteGen() {
   const cssVars = `@theme {\n${scale.map((x) => `  --color-${tokenName}-${x.step}: ${x.hex};`).join("\n")}\n}`;
 
   return (
-    <div className="space-y-4">
-      <div className="grid grid-cols-1 @md:grid-cols-2 gap-3">
-        <SectionCard title="Brand Base Color">
-          <div className="flex items-center gap-2">
-            <input
-              type="color"
-              value={baseHex}
-              onChange={(e) => setBaseHex(e.target.value)}
-              className="h-9 w-14 rounded-lg"
-            />
-            <input value={baseHex} onChange={(e) => setBaseHex(e.target.value)} className={INPUT_CLS + " font-mono"} />
-          </div>
-        </SectionCard>
-        <SectionCard title="Token Prefix">
-          <input value={tokenName} onChange={(e) => setTokenName(e.target.value || "brand")} className={INPUT_CLS} />
-        </SectionCard>
-      </div>
-      <SectionCard title="50–950 Perceptual Shade Scale">
-        <div className="grid grid-cols-2 @md:grid-cols-3 gap-2">
-          {scale.map((sw) => (
-            <button
-              key={sw.step}
-              type="button"
-              onClick={() => navigator.clipboard?.writeText(sw.hex)}
-              className="rounded-xl border border-black/10 p-1.5 text-left hover:scale-[1.02] transition-transform"
-            >
-              <div className="h-10 w-full rounded-lg" style={{ backgroundColor: sw.hex }} />
-              <div className="mt-1 flex justify-between text-[10.5px] font-mono">
-                <span className="font-semibold">{sw.step}</span>
-                <span className="text-muted-foreground">{sw.hex}</span>
+    <div className="studio-columns">
+      <SectionCard title="Brand base & perceptual shade scale">
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 @md:grid-cols-2 gap-3">
+            <label className="block">
+              <span className="mb-1.5 block text-[12px] font-medium text-muted-foreground">Brand Base Color</span>
+              <div className="flex items-center gap-2">
+                <input
+                  type="color"
+                  value={baseHex}
+                  onChange={(e) => setBaseHex(e.target.value)}
+                  className="h-9 w-14 rounded-lg cursor-pointer"
+                />
+                <input value={baseHex} onChange={(e) => setBaseHex(e.target.value)} className={INPUT_CLS + " font-mono"} />
               </div>
-            </button>
-          ))}
+            </label>
+            <label className="block">
+              <span className="mb-1.5 block text-[12px] font-medium text-muted-foreground">Token Prefix</span>
+              <input value={tokenName} onChange={(e) => setTokenName(e.target.value || "brand")} className={INPUT_CLS} />
+            </label>
+          </div>
+          <div>
+            <div className="mb-1.5 text-[12px] font-medium text-muted-foreground">Click any swatch to copy hex</div>
+            <div className="grid grid-cols-2 @md:grid-cols-3 gap-2">
+              {scale.map((sw) => (
+                <button
+                  key={sw.step}
+                  type="button"
+                  onClick={() => navigator.clipboard?.writeText(sw.hex)}
+                  className="rounded-xl border border-black/10 dark:border-white/10 p-1.5 text-left hover:scale-[1.02] transition-transform"
+                >
+                  <div className="h-9 w-full rounded-lg" style={{ backgroundColor: sw.hex }} />
+                  <div className="mt-1 flex justify-between text-[10.5px] font-mono">
+                    <span className="font-semibold">{sw.step}</span>
+                    <span className="text-muted-foreground">{sw.hex}</span>
+                  </div>
+                </button>
+              ))}
+            </div>
+          </div>
         </div>
       </SectionCard>
       <SectionCard title="Tailwind v4 @theme Variables" right={<CopyButton value={cssVars} />}>
-        <pre className="font-mono text-[11.5px] overflow-x-auto">{cssVars}</pre>
+        <textarea readOnly value={cssVars} className={TEXTAREA_CLS + " min-h-[340px]"} />
       </SectionCard>
     </div>
   );
@@ -236,24 +243,6 @@ function OgSeoGenerator() {
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-1 @md:grid-cols-2 gap-3">
-        <SectionCard title="Page Title">
-          <input value={title} onChange={(e) => setTitle(e.target.value)} className={INPUT_CLS} />
-        </SectionCard>
-        <SectionCard title="Canonical URL">
-          <input value={url} onChange={(e) => setUrl(e.target.value)} className={INPUT_CLS} />
-        </SectionCard>
-      </div>
-      <SectionCard title="Meta Description">
-        <input value={desc} onChange={(e) => setDesc(e.target.value)} className={INPUT_CLS} />
-      </SectionCard>
-      <SectionCard title="X / Slack / Google Social Card Preview">
-        <div className="rounded-xl border border-black/10 dark:border-white/10 bg-white dark:bg-zinc-900 p-4 space-y-1">
-          <div className="text-[11px] text-muted-foreground">{url}</div>
-          <div className="text-[15px] font-semibold text-[#1a0dab] dark:text-[#8ab4f8]">{title}</div>
-          <div className="text-[12.5px] text-secondary">{desc}</div>
-        </div>
-      </SectionCard>
       <div className="flex flex-wrap gap-1.5">
         <button type="button" onClick={() => setTab("meta")} className={tab === "meta" ? BTN_PRIMARY : BTN_SECONDARY}>
           Meta / OG Tags
@@ -273,9 +262,39 @@ function OgSeoGenerator() {
           sitemap.xml
         </button>
       </div>
-      <SectionCard title="Generated Output" right={<CopyButton value={code} />}>
-        <textarea readOnly value={code} className={TEXTAREA_CLS} />
-      </SectionCard>
+      <div className="studio-columns">
+        <SectionCard title="Page metadata & social preview">
+          <div className="space-y-3.5">
+            <label className="block">
+              <span className="mb-1 block text-[11.5px] font-medium text-muted-foreground">Page Title</span>
+              <input value={title} onChange={(e) => setTitle(e.target.value)} className={INPUT_CLS} />
+            </label>
+            <label className="block">
+              <span className="mb-1 block text-[11.5px] font-medium text-muted-foreground">Canonical URL</span>
+              <input value={url} onChange={(e) => setUrl(e.target.value)} className={INPUT_CLS} />
+            </label>
+            <label className="block">
+              <span className="mb-1 block text-[11.5px] font-medium text-muted-foreground">OG Image URL</span>
+              <input value={img} onChange={(e) => setImg(e.target.value)} className={INPUT_CLS} />
+            </label>
+            <label className="block">
+              <span className="mb-1 block text-[11.5px] font-medium text-muted-foreground">Meta Description</span>
+              <input value={desc} onChange={(e) => setDesc(e.target.value)} className={INPUT_CLS} />
+            </label>
+            <div>
+              <div className="mb-1.5 text-[11.5px] font-medium text-muted-foreground">X / Slack / Google Social Card Preview</div>
+              <div className="rounded-xl border border-black/10 dark:border-white/10 bg-white dark:bg-zinc-900 p-4 space-y-1">
+                <div className="text-[11px] text-muted-foreground truncate">{url}</div>
+                <div className="text-[15px] font-semibold text-[#1a0dab] dark:text-[#8ab4f8]">{title}</div>
+                <div className="text-[12.5px] text-secondary">{desc}</div>
+              </div>
+            </div>
+          </div>
+        </SectionCard>
+        <SectionCard title={tab === "meta" ? "Generated Meta / OG Tags" : tab === "robots" ? "robots.txt" : "sitemap.xml"} right={<CopyButton value={code} />}>
+          <textarea readOnly value={code} className={TEXTAREA_CLS + " min-h-[340px]"} />
+        </SectionCard>
+      </div>
     </div>
   );
 }
@@ -357,41 +376,54 @@ function HardwareTester() {
   }
 
   return (
-    <div className="space-y-4">
-      <StatTile label="Diagnostic Status" value={status} />
-      <div className="flex flex-wrap gap-2">
-        <button type="button" onClick={camActive ? stopAv : startAvCheck} className={BTN_PRIMARY}>
-          {camActive ? "Stop Camera & Mic" : "Test Webcam & Microphone"}
-        </button>
-        <button type="button" onClick={() => playChannel(-1)} className={BTN_SECONDARY}>
-          Test Left Speaker
-        </button>
-        <button type="button" onClick={() => playChannel(1)} className={BTN_SECONDARY}>
-          Test Right Speaker
-        </button>
-        <button type="button" onClick={() => setPixelColor("#ff0000")} className={BTN_SECONDARY}>
-          Dead Pixel Screen Check
-        </button>
-      </div>
-      {camActive && (
-        <div className="space-y-3">
+    <div className="studio-columns">
+      <SectionCard title="Hardware checks & status">
+        <div className="space-y-4">
+          <StatTile label="Diagnostic Status" value={status} />
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={camActive ? stopAv : startAvCheck} className={BTN_PRIMARY}>
+              {camActive ? "Stop Camera & Mic" : "Test Webcam & Microphone"}
+            </button>
+            <button type="button" onClick={() => playChannel(-1)} className={BTN_SECONDARY}>
+              Test Left Speaker
+            </button>
+            <button type="button" onClick={() => playChannel(1)} className={BTN_SECONDARY}>
+              Test Right Speaker
+            </button>
+            <button type="button" onClick={() => setPixelColor("#ff0000")} className={BTN_SECONDARY}>
+              Dead Pixel Screen Check
+            </button>
+          </div>
+          {camActive && (
+            <div>
+              <div className="mb-1.5 text-[12px] font-medium text-muted-foreground">
+                Microphone Input Level ({micLevel}%)
+              </div>
+              <div className="h-3 w-full overflow-hidden rounded-full bg-black/10 dark:bg-white/10">
+                <div
+                  className="h-full bg-[var(--ios-green)] transition-all duration-75"
+                  style={{ width: `${micLevel}%` }}
+                />
+              </div>
+            </div>
+          )}
+        </div>
+      </SectionCard>
+      <SectionCard title="Live Camera Stage">
+        {camActive ? (
           <video
             ref={videoRef}
             autoPlay
             muted
             playsInline
-            className="w-full max-h-64 rounded-2xl bg-black object-cover scale-x-[-1]"
+            className="w-full min-h-[260px] max-h-80 rounded-2xl bg-black object-cover scale-x-[-1]"
           />
-          <SectionCard title={`Microphone Input Level (${micLevel}%)`}>
-            <div className="h-3 w-full overflow-hidden rounded-full bg-black/10 dark:bg-white/10">
-              <div
-                className="h-full bg-[var(--ios-green)] transition-all duration-75"
-                style={{ width: `${micLevel}%` }}
-              />
-            </div>
-          </SectionCard>
-        </div>
-      )}
+        ) : (
+          <div className="editor-surface flex flex-1 min-h-[260px] items-center justify-center p-6 text-center text-[13px] text-secondary">
+            Click “Test Webcam &amp; Microphone” to preview camera feed and live audio meter, or run speaker &amp; dead-pixel checks.
+          </div>
+        )}
+      </SectionCard>
     </div>
   );
 }

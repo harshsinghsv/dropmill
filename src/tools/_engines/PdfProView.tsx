@@ -246,12 +246,24 @@ export function PdfProView({ meta, initialData, onPipe }: ToolComponentProps) {
 
   if (impl === "text-to-pdf" || impl === "office-to-pdf" || impl === "excel-to-pdf") {
     return (
-      <div className="space-y-4">
+      <div className="studio-columns">
         <SectionCard title="Document Text / CSV / Markdown Content">
-          <textarea value={textInput} onChange={(e) => setTextInput(e.target.value)} className={TEXTAREA_CLS} />
+          <textarea value={textInput} onChange={(e) => setTextInput(e.target.value)} className={TEXTAREA_CLS + " min-h-[300px]"} />
         </SectionCard>
-        <DownloadButton label={busy ? "Generating PDF…" : "Generate & Download PDF"} onClick={runPdfAction} />
-        {status && <div className="text-[12px] text-[var(--ios-green)]">{status}</div>}
+        <SectionCard
+          title="PDF Page Layout & Export"
+          right={<DownloadButton label={busy ? "Generating PDF…" : "Generate & Download PDF"} onClick={runPdfAction} />}
+        >
+          <div className="space-y-4">
+            <div className="grid grid-cols-1 @md:grid-cols-2 gap-3">
+              <StatTile label="Page Size" value="US Letter (612×792)" />
+              <StatTile label="Lines" value={textInput ? textInput.split(/\r?\n/).length : 0} />
+              <StatTile label="Font" value="Helvetica 12 pt" />
+              <StatTile label="Engine" value="pdf-lib (100% Local)" />
+            </div>
+            {status && <div className="text-[12.5px] font-medium text-[var(--ios-green)]">{status}</div>}
+          </div>
+        </SectionCard>
       </div>
     );
   }
@@ -262,6 +274,7 @@ export function PdfProView({ meta, initialData, onPipe }: ToolComponentProps) {
         <FileDropZone
           accept=".pdf,application/pdf"
           label={files[0]?.name || "Choose or drop a PDF"}
+          hint="Drop a PDF to rasterize, redact, flatten, or compress locally"
           onFiles={(list) => {
             setVersion((v) => v + 1);
             setFiles(list);
@@ -273,108 +286,133 @@ export function PdfProView({ meta, initialData, onPipe }: ToolComponentProps) {
 
   return (
     <div className="space-y-4">
-      <FileDropZone
-        accept={impl === "images-to-pdf" ? "image/*" : ".pdf,application/pdf"}
-        multiple={impl === "pdf-merge" || impl === "images-to-pdf" || Boolean(meta.multiple)}
-        label={
-          files.length
-            ? `${files.length} file(s) loaded — click or drop to replace`
-            : impl === "images-to-pdf"
-              ? "Choose PNG or JPEG images"
-              : "Drop PDF file(s) here"
-        }
-        hint={
-          impl === "pdf-password"
-            ? "Password changes are unavailable. This tool cannot protect or unlock your file."
-            : meta.hint
-        }
-        onFiles={(f) => setFiles(f)}
-      />
+      <div className="studio-columns">
+        <SectionCard title={impl === "images-to-pdf" ? "Image source & export" : "PDF source & options"}>
+          <div className="voice-input">
+            <FileDropZone
+              accept={impl === "images-to-pdf" ? "image/*" : ".pdf,application/pdf"}
+              multiple={impl === "pdf-merge" || impl === "images-to-pdf" || Boolean(meta.multiple)}
+              label={
+                files.length
+                  ? `${files.length} file(s) loaded — click or drop to replace`
+                  : impl === "images-to-pdf"
+                    ? "Choose PNG or JPEG images"
+                    : "Drop PDF file(s) here"
+              }
+              hint={
+                impl === "pdf-password"
+                  ? "Password changes are unavailable. This tool cannot protect or unlock your file."
+                  : meta.hint
+              }
+              onFiles={(f) => setFiles(f)}
+            />
 
-      {files.length > 0 && (
-        <>
-          <div className="grid grid-cols-1 @md:grid-cols-2 @2xl:grid-cols-4 gap-3">
-            <StatTile label="Files Loaded" value={files.length} />
-            <StatTile label="Detected Pages" value={pageCount || "—"} />
-            <StatTile label="File Size" value={`${(files[0].size / 1024).toFixed(1)} KB`} />
-            <StatTile label="Engine" value="pdfjs-dist + pdf-lib" />
-          </div>
-
-          {(impl === "pdf-split" || (organize && meta.id !== "pdf-reverse")) && (
-            <SectionCard
-              title={
-                meta.id === "pdf-delete-pages"
+            {(impl === "pdf-split" || (organize && meta.id !== "pdf-reverse")) && (
+              <label className="block text-[12px] font-medium text-muted-foreground">
+                {meta.id === "pdf-delete-pages"
                   ? "Pages to delete"
                   : meta.id === "pdf-duplicate"
                     ? "Pages to duplicate"
-                    : "Output page order (for example 1,3-5,2)"
-              }
-            >
-              <input value={pageRange} onChange={(e) => setPageRange(e.target.value)} className={INPUT_CLS} />
-            </SectionCard>
-          )}
-          {impl === "pdf-rotate" && (
-            <div className="flex gap-2">
-              {[90, 180, 270].map((d) => (
-                <button
-                  key={d}
-                  type="button"
-                  onClick={() => setRotateAngle(d)}
-                  className={rotateAngle === d ? BTN_PRIMARY : BTN_SECONDARY}
-                >
-                  {d}°
+                    : "Output page order (for example 1,3-5,2)"}
+                <input value={pageRange} onChange={(e) => setPageRange(e.target.value)} className={INPUT_CLS + " mt-1.5"} />
+              </label>
+            )}
+
+            {impl === "pdf-rotate" && (
+              <div>
+                <div className="mb-1.5 text-[12px] font-medium text-muted-foreground">Rotation angle</div>
+                <div className="flex gap-2">
+                  {[90, 180, 270].map((d) => (
+                    <button
+                      key={d}
+                      type="button"
+                      onClick={() => setRotateAngle(d)}
+                      className={rotateAngle === d ? BTN_PRIMARY : BTN_SECONDARY}
+                    >
+                      {d}°
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {(impl === "pdf-watermark" || impl === "pdf-stamp") && (
+              <label className="block text-[12px] font-medium text-muted-foreground">
+                Watermark / Stamp Text
+                <input value={watermarkText} onChange={(e) => setWatermarkText(e.target.value)} className={INPUT_CLS + " mt-1.5"} />
+              </label>
+            )}
+
+            <div className="flex flex-wrap items-center gap-3">
+              {organize ||
+              [
+                "pdf-split",
+                "pdf-merge",
+                "pdf-rotate",
+                "pdf-stamp",
+                "pdf-watermark",
+                "pdf-page-numbers",
+                "pdf-text-stats",
+                "pdf-to-text",
+                "images-to-pdf",
+              ].includes(impl) ? (
+                <button className={BTN_PRIMARY} disabled={busy || !files.length} onClick={runPdfAction}>
+                  {busy ? "Processing…" : "Run & download"}
                 </button>
-              ))}
+              ) : (
+                <span className="text-xs text-secondary">Preview only · Editing is unavailable for this operation.</span>
+              )}
+              {status && <span className="text-[12px] text-[var(--ios-green)]">{status}</span>}
+            </div>
+          </div>
+        </SectionCard>
+
+        <SectionCard title={pageThumbs.length ? `Rendered Page Previews (${pageThumbs.length} shown)` : "Document details & preview"}>
+          {files.length > 0 ? (
+            <div className="space-y-4">
+              <div className="grid grid-cols-1 @md:grid-cols-2 gap-2.5">
+                <StatTile label="Files Loaded" value={files.length} />
+                <StatTile label="Detected Pages" value={pageCount || "—"} />
+                <StatTile label="File Size" value={`${(files[0].size / 1024).toFixed(1)} KB`} />
+                <StatTile label="Engine" value="pdfjs-dist + pdf-lib" />
+              </div>
+
+              {pageThumbs.length > 0 && (
+                <div className="grid grid-cols-1 @md:grid-cols-2 @2xl:grid-cols-3 gap-3">
+                  {pageThumbs.map((src, i) => (
+                    <div key={i} className="rounded-xl border border-black/10 bg-white p-1.5 text-center">
+                      <img src={src} alt={`Page ${i + 1}`} className="w-full rounded-lg" />
+                      <div className="mt-1 text-[10.5px] text-zinc-500">Page {i + 1}</div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {extractedText && (
+                <div>
+                  <div className="mb-1.5 flex items-center justify-between">
+                    <span className="text-[12px] font-medium text-muted-foreground">Extracted PDF Text</span>
+                    <CopyButton value={extractedText} />
+                  </div>
+                  <textarea readOnly value={extractedText} className={TEXTAREA_CLS + " min-h-[200px]"} />
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="flex flex-1 flex-col justify-between gap-4">
+              <div className="grid grid-cols-1 @md:grid-cols-2 gap-2.5">
+                <StatTile label="Mode" value={meta.name} />
+                <StatTile label="Engine" value="pdfjs-dist + pdf-lib" />
+              </div>
+              <div className="editor-surface flex flex-1 min-h-[220px] items-center justify-center p-6 text-center text-[13px] text-secondary">
+                {impl === "images-to-pdf"
+                  ? "Select one or more PNG/JPEG images on the left to combine into a PDF."
+                  : "Drop one or more PDF documents on the left to inspect pages and export locally."}
+              </div>
             </div>
           )}
-          {(impl === "pdf-watermark" || impl === "pdf-stamp") && (
-            <SectionCard title="Watermark / Stamp Text">
-              <input value={watermarkText} onChange={(e) => setWatermarkText(e.target.value)} className={INPUT_CLS} />
-            </SectionCard>
-          )}
-
-          {pageThumbs.length > 0 && (
-            <SectionCard title={`Rendered Page Previews (${pageThumbs.length} shown)`}>
-              <div className="grid grid-cols-1 @md:grid-cols-2 @2xl:grid-cols-3 gap-3">
-                {pageThumbs.map((src, i) => (
-                  <div key={i} className="rounded-xl border border-black/10 bg-white p-1.5 text-center">
-                    <img src={src} alt={`Page ${i + 1}`} className="w-full rounded-lg" />
-                    <div className="mt-1 text-[10.5px] text-zinc-500">Page {i + 1}</div>
-                  </div>
-                ))}
-              </div>
-            </SectionCard>
-          )}
-
-          {extractedText && (
-            <SectionCard title="Extracted PDF Text" right={<CopyButton value={extractedText} />}>
-              <textarea readOnly value={extractedText} className={TEXTAREA_CLS} />
-            </SectionCard>
-          )}
-
-          <div className="flex flex-wrap items-center gap-3">
-            {organize ||
-            [
-              "pdf-split",
-              "pdf-merge",
-              "pdf-rotate",
-              "pdf-stamp",
-              "pdf-watermark",
-              "pdf-page-numbers",
-              "pdf-text-stats",
-              "pdf-to-text",
-              "images-to-pdf",
-            ].includes(impl) ? (
-              <button className={BTN_PRIMARY} disabled={busy} onClick={runPdfAction}>
-                {busy ? "Processing…" : "Run & download"}
-              </button>
-            ) : (
-              <span>Preview only · Editing is unavailable for this operation.</span>
-            )}
-            {status && <span className="text-[12px] text-[var(--ios-green)]">{status}</span>}
-          </div>
-        </>
-      )}
+        </SectionCard>
+      </div>
 
       <PipeBar
         targets={[

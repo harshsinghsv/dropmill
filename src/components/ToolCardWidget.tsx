@@ -18,6 +18,7 @@ import {
 } from "@fluentui/react-icons";
 import { ArrowUpRight, Crop, RotateCw, ImageDown, Scaling, ImagePlay, Replace, Info, PanelsTopLeft, type LucideIcon } from "lucide-react";
 import type { ToolEntry } from "@/catalog/tools";
+import { preloadToolModule } from "@/catalog/tools";
 
 const icons: Record<string, LucideIcon> = {
   "photo-editor": ImagePlay, "image-compress": ImageDown, "image-resize": Scaling,
@@ -67,8 +68,15 @@ export function ToolCardWidget({ tool, onOpen }: {
   onOpen: (tool: ToolEntry) => void;
 }) {
   const Icon = icons[tool.id] ?? categoryIcon(tool.category);
+  const prefetch = () => preloadToolModule(tool.category, tool.id, tool.impl);
   return (
-    <button className="tool-card" data-tone={tool.accent} onClick={() => onOpen(tool)}>
+    <button
+      className="tool-card"
+      data-tone={tool.accent}
+      onMouseEnter={prefetch}
+      onFocus={prefetch}
+      onClick={() => onOpen(tool)}
+    >
       <Icon className="size-[21px]" />
       <ArrowUpRight size={16} />
       <strong>{tool.title}</strong>

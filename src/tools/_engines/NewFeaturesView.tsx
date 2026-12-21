@@ -1,8 +1,6 @@
 import { Whiteboard } from "./Whiteboard";
 import { ImageStudio } from "./ImageStudio";
 import { useEffect, useRef, useState } from "react";
-
-import Tesseract from "tesseract.js";
 import type { ToolComponentProps } from "@/engines/types";
 import {
   BTN_PRIMARY,
@@ -84,80 +82,95 @@ export function NewFeaturesView({ meta, initialData, onPipe }: ToolComponentProp
 
   if (impl === "offline-ocr") {
     return (
-      <div className="space-y-4">
-        <FileDropZone
-          accept="image/*"
-          label={ocrFile ? `Loaded: ${ocrFile.name}` : "Drop scanned image, receipt, or screenshot for Offline OCR"}
-          hint="Powered on-device by Tesseract.js WebAssembly"
-          onFiles={(f) => {
-            if (!ocrBusy) {
-              setOcrFile(f[0]);
-              setOcrText("");
-              setOcrError("");
-            }
-          }}
-        />
-        {ocrError && <p role="alert">{ocrError}</p>}
-        {ocrFile && (
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              disabled={ocrBusy}
-              className={BTN_PRIMARY}
-              onClick={async () => {
-                setOcrError("");
-                setOcrText("");
-                setOcrBusy(true);
-                setOcrProgress(5);
-                try {
-                  const res = await Tesseract.recognize(ocrFile, "eng", {
-                    workerPath: "/local-engine/worker.min.js",
-                    corePath: "/local-engine/tesseract-core-lstm.wasm.js",
-                    langPath: "/local-engine",
-                    logger: (m) => {
-                      if (m.status === "recognizing text" && typeof m.progress === "number") {
-                        setOcrProgress(Math.round(m.progress * 100));
-                      }
-                    },
-                  });
-                  if (!res.data.text.trim()) setOcrError("No readable English text found. Try a sharper image.");
-                  else setOcrText(res.data.text);
-                  setOcrProgress(100);
-                } catch (e) {
-                  setOcrError(`OCR failed: ${e instanceof Error ? e.message : String(e)}`);
-                } finally {
-                  setOcrBusy(false);
+      <div className="studio-columns">
+        <SectionCard title="Image source">
+          <div className="voice-input">
+            <FileDropZone
+              accept="image/*"
+              label={ocrFile ? `Loaded: ${ocrFile.name}` : "Drop scanned image, receipt, or screenshot for Offline OCR"}
+              hint="Powered on-device by Tesseract.js WebAssembly"
+              onFiles={(f) => {
+                if (!ocrBusy) {
+                  setOcrFile(f[0]);
+                  setOcrText("");
+                  setOcrError("");
                 }
               }}
-            >
-              {ocrBusy ? `Recognizing (${ocrProgress}%)…` : "Extract Text Locally"}
-            </button>
+            />
+            {ocrError && <p role="alert">{ocrError}</p>}
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                disabled={ocrBusy || !ocrFile}
+                className={BTN_PRIMARY}
+                onClick={async () => {
+                  if (!ocrFile) return;
+                  setOcrError("");
+                  setOcrText("");
+                  setOcrBusy(true);
+                  setOcrProgress(5);
+                  try {
+                    const { default: Tesseract } = await import("tesseract.js");
+                    const res = await Tesseract.recognize(ocrFile, "eng", {
+                      workerPath: "/local-engine/worker.min.js",
+                      corePath: "/local-engine/tesseract-core-lstm.wasm.js",
+                      langPath: "/local-engine",
+                      logger: (m) => {
+                        if (m.status === "recognizing text" && typeof m.progress === "number") {
+                          setOcrProgress(Math.round(m.progress * 100));
+                        }
+                      },
+                    });
+                    if (!res.data.text.trim()) setOcrError("No readable English text found. Try a sharper image.");
+                    else setOcrText(res.data.text);
+                    setOcrProgress(100);
+                  } catch (e) {
+                    setOcrError(`OCR failed: ${e instanceof Error ? e.message : String(e)}`);
+                  } finally {
+                    setOcrBusy(false);
+                  }
+                }}
+              >
+                {ocrBusy ? `Recognizing (${ocrProgress}%)…` : "Extract Text Locally"}
+              </button>
+            </div>
+            <p className="text-xs leading-relaxed text-secondary">
+              Runs English LSTM OCR completely inside your browser WebAssembly worker without uploading screenshots or scans.
+            </p>
           </div>
-        )}
-        {ocrText && (
-          <SectionCard
-            title="Extracted OCR Text"
-            right={
+        </SectionCard>
+        <SectionCard
+          title="Extracted OCR Text"
+          right={
+            ocrText ? (
               <div className="flex gap-2">
                 <CopyButton value={ocrText} />
                 <DownloadButton label="TXT" onClick={() => downloadBlob(new Blob([ocrText]), "ocr.txt")} />
               </div>
-            }
-          >
-            <textarea value={ocrText} onChange={(e) => setOcrText(e.target.value)} className={TEXTAREA_CLS} />
-          </SectionCard>
-        )}
-        {ocrText && (
-          <PipeBar
-            targets={[
-              { id: "word-counter", label: "Word Counter" },
-              { id: "local-summarizer", label: "Summarize" },
-              { id: "text-to-pdf", label: "Export PDF" },
-            ]}
-            onPipe={onPipe}
-            getPayload={() => ({ text: ocrText })}
+            ) : null
+          }
+        >
+          <textarea
+            aria-label="Extracted OCR Text"
+            value={ocrText}
+            onChange={(e) => setOcrText(e.target.value)}
+            placeholder="Recognized text will appear here after running Offline OCR."
+            className={TEXTAREA_CLS + " min-h-[280px]"}
           />
-        )}
+          {ocrText && (
+            <div className="mt-3">
+              <PipeBar
+                targets={[
+                  { id: "word-counter", label: "Word Counter" },
+                  { id: "local-summarizer", label: "Summarize" },
+                  { id: "text-to-pdf", label: "Export PDF" },
+                ]}
+                onPipe={onPipe}
+                getPayload={() => ({ text: ocrText })}
+              />
+            </div>
+          )}
+        </SectionCard>
       </div>
     );
   }
@@ -298,21 +311,25 @@ export function NewFeaturesView({ meta, initialData, onPipe }: ToolComponentProp
   if (impl === "preset-url-builder") {
     const shareUrl = `${window.location.origin}${window.location.pathname}#tool=${encodeURIComponent(targetId)}&preset=${encodeURIComponent(presetJson)}`;
     return (
-      <div className="space-y-4">
-        <div className="grid grid-cols-1 @md:grid-cols-2 gap-3">
-          <SectionCard title="Target Tool ID">
-            <input value={targetId} onChange={(e) => setTargetId(e.target.value)} className={INPUT_CLS} />
-          </SectionCard>
-          <SectionCard title="Preset JSON">
-            <input
-              value={presetJson}
-              onChange={(e) => setPresetJson(e.target.value)}
-              className={INPUT_CLS + " font-mono"}
-            />
-          </SectionCard>
-        </div>
+      <div className="studio-columns">
+        <SectionCard title="Tool & preset parameters">
+          <div className="space-y-3.5">
+            <label className="block">
+              <span className="mb-1 block text-[11.5px] font-medium text-muted-foreground">Target Tool ID</span>
+              <input value={targetId} onChange={(e) => setTargetId(e.target.value)} className={INPUT_CLS} />
+            </label>
+            <label className="block">
+              <span className="mb-1 block text-[11.5px] font-medium text-muted-foreground">Preset JSON</span>
+              <textarea
+                value={presetJson}
+                onChange={(e) => setPresetJson(e.target.value)}
+                className={TEXTAREA_CLS + " min-h-[140px]"}
+              />
+            </label>
+          </div>
+        </SectionCard>
         <SectionCard title="Shareable Deep-Link Preset URL" right={<CopyButton value={shareUrl} />}>
-          <code className="text-[11.5px] font-mono break-all">{shareUrl}</code>
+          <textarea readOnly value={shareUrl} className={TEXTAREA_CLS + " min-h-[180px]"} />
         </SectionCard>
       </div>
     );

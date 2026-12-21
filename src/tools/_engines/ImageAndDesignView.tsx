@@ -260,14 +260,18 @@ export function ImageAndDesignView(props: ToolComponentProps) {
   if (impl === "qr-scanner") return <QrReader file={files[0]} />;
   if (impl === "qr-generator") {
     return (
-      <div className="space-y-4">
+      <div className="studio-columns">
         <SectionCard title="QR Payload (URL, Wi-Fi, Text, vCard)">
-          <textarea value={qrText} onChange={(e) => setQrText(e.target.value)} className={TEXTAREA_CLS} />
+          <textarea
+            value={qrText}
+            onChange={(e) => setQrText(e.target.value)}
+            className={TEXTAREA_CLS + " min-h-[260px]"}
+          />
         </SectionCard>
-        {qrDataUrl && (
-          <SectionCard
-            title="Generated QR Code (Client-Side PNG)"
-            right={
+        <SectionCard
+          title="Generated QR Code (Client-Side PNG)"
+          right={
+            qrDataUrl ? (
               <DownloadButton
                 label="Download PNG"
                 onClick={() =>
@@ -276,17 +280,21 @@ export function ImageAndDesignView(props: ToolComponentProps) {
                     .then((b) => downloadBlob(b, "dropmill-qr.png"))
                 }
               />
-            }
-          >
-            <div className="flex justify-center py-3">
+            ) : null
+          }
+        >
+          <div className="flex flex-1 min-h-[260px] items-center justify-center">
+            {qrDataUrl ? (
               <img
                 src={qrDataUrl}
                 alt="QR Code"
-                className="w-52 h-52 rounded-2xl border border-black/10 bg-white p-2"
+                className="w-56 h-56 rounded-2xl border border-black/10 bg-white p-2.5"
               />
-            </div>
-          </SectionCard>
-        )}
+            ) : (
+              <p className="text-sm text-secondary">Enter text on the left to generate a QR code.</p>
+            )}
+          </div>
+        </SectionCard>
       </div>
     );
   }
@@ -298,38 +306,49 @@ export function ImageAndDesignView(props: ToolComponentProps) {
     const lum2 = relLuminance(hexToRgb(bgHex));
     const ratio = (Math.max(lum1, lum2) + 0.05) / (Math.min(lum1, lum2) + 0.05);
     return (
-      <div className="space-y-4">
-        <div className="grid grid-cols-1 @md:grid-cols-2 gap-3">
-          <SectionCard title="Foreground Color">
-            <input
-              type="color"
-              value={fgHex}
-              onChange={(e) => setFgHex(e.target.value)}
-              className="h-10 w-full cursor-pointer rounded-lg"
-            />
-            <div className="mt-1 font-mono text-[12px]">{fgHex}</div>
-          </SectionCard>
-          <SectionCard title="Background Color">
-            <input
-              type="color"
-              value={bgHex}
-              onChange={(e) => setBgHex(e.target.value)}
-              className="h-10 w-full cursor-pointer rounded-lg"
-            />
-            <div className="mt-1 font-mono text-[12px]">{bgHex}</div>
-          </SectionCard>
-        </div>
-        <SectionCard title="Live Accessibility Preview">
-          <div className="rounded-xl p-6 text-center" style={{ backgroundColor: bgHex, color: fgHex }}>
-            <div className="text-xl font-bold">The quick brown fox jumps</div>
-            <div className="mt-1 text-sm">WCAG Contrast Ratio {ratio.toFixed(2)}:1</div>
+      <div className="studio-columns">
+        <SectionCard title="Color pair">
+          <div className="space-y-4">
+            <label className="block">
+              <span className="mb-1.5 block text-[12px] font-medium text-muted-foreground">Foreground Color</span>
+              <div className="flex items-center gap-2">
+                <input
+                  type="color"
+                  value={fgHex}
+                  onChange={(e) => setFgHex(e.target.value)}
+                  className="h-10 w-16 cursor-pointer rounded-lg"
+                />
+                <input value={fgHex} onChange={(e) => setFgHex(e.target.value)} className={INPUT_CLS + " font-mono"} />
+              </div>
+            </label>
+            <label className="block">
+              <span className="mb-1.5 block text-[12px] font-medium text-muted-foreground">Background Color</span>
+              <div className="flex items-center gap-2">
+                <input
+                  type="color"
+                  value={bgHex}
+                  onChange={(e) => setBgHex(e.target.value)}
+                  className="h-10 w-16 cursor-pointer rounded-lg"
+                />
+                <input value={bgHex} onChange={(e) => setBgHex(e.target.value)} className={INPUT_CLS + " font-mono"} />
+              </div>
+            </label>
+            <div className="grid grid-cols-1 @md:grid-cols-3 gap-2.5">
+              <StatTile label="Contrast Ratio" value={`${ratio.toFixed(2)} : 1`} />
+              <StatTile label="WCAG AA (4.5:1)" value={ratio >= 4.5 ? "Pass" : "Fail"} />
+              <StatTile label="WCAG AAA (7.0:1)" value={ratio >= 7 ? "Pass" : "Fail"} />
+            </div>
           </div>
         </SectionCard>
-        <div className="grid grid-cols-1 @md:grid-cols-2 @2xl:grid-cols-3 gap-3">
-          <StatTile label="Contrast Ratio" value={`${ratio.toFixed(2)} : 1`} />
-          <StatTile label="WCAG AA (4.5:1)" value={ratio >= 4.5 ? "Pass" : "Fail"} />
-          <StatTile label="WCAG AAA (7.0:1)" value={ratio >= 7 ? "Pass" : "Fail"} />
-        </div>
+        <SectionCard title="Live Accessibility Preview">
+          <div
+            className="flex flex-1 min-h-[260px] flex-col items-center justify-center rounded-xl p-6 text-center"
+            style={{ backgroundColor: bgHex, color: fgHex }}
+          >
+            <div className="text-2xl font-bold">The quick brown fox jumps</div>
+            <div className="mt-2 text-sm">WCAG Contrast Ratio {ratio.toFixed(2)}:1</div>
+          </div>
+        </SectionCard>
       </div>
     );
   }
@@ -345,52 +364,76 @@ export function ImageAndDesignView(props: ToolComponentProps) {
       ? `background: linear-gradient(${gradAngle}deg, ${gradStart}, ${gradEnd});`
       : `box-shadow: 0 ${shadowY}px ${shadowBlur}px -4px rgba(0, 0, 0, 0.28);\nbackdrop-filter: blur(16px);`;
     return (
-      <div className="space-y-4">
-        <div className="grid grid-cols-1 @md:grid-cols-2 @2xl:grid-cols-3 gap-3">
-          <SectionCard title="Start / Accent">
-            <input
-              type="color"
-              value={gradStart}
-              onChange={(e) => setGradStart(e.target.value)}
-              className="h-10 w-full rounded-lg"
-            />
-          </SectionCard>
-          <SectionCard title="End / Depth">
-            <input
-              type="color"
-              value={gradEnd}
-              onChange={(e) => setGradEnd(e.target.value)}
-              className="h-10 w-full rounded-lg"
-            />
-          </SectionCard>
-          <SectionCard title={isGrad ? `Angle (${gradAngle}°)` : `Shadow Blur (${shadowBlur}px)`}>
-            <input
-              type="range"
-              min={0}
-              max={isGrad ? 360 : 80}
-              value={isGrad ? gradAngle : shadowBlur}
-              onChange={(e) => (isGrad ? setGradAngle(Number(e.target.value)) : setShadowBlur(Number(e.target.value)))}
-              className={RANGE_CLS}
-            />
-          </SectionCard>
-        </div>
+      <div className="studio-columns">
+        <SectionCard title="Parameters">
+          <div className="space-y-4">
+            <div className="grid grid-cols-1 @md:grid-cols-2 gap-3">
+              <label className="block">
+                <span className="mb-1.5 block text-[12px] font-medium text-muted-foreground">Start / Accent</span>
+                <input
+                  type="color"
+                  value={gradStart}
+                  onChange={(e) => setGradStart(e.target.value)}
+                  className="h-10 w-full cursor-pointer rounded-lg"
+                />
+              </label>
+              <label className="block">
+                <span className="mb-1.5 block text-[12px] font-medium text-muted-foreground">End / Depth</span>
+                <input
+                  type="color"
+                  value={gradEnd}
+                  onChange={(e) => setGradEnd(e.target.value)}
+                  className="h-10 w-full cursor-pointer rounded-lg"
+                />
+              </label>
+            </div>
+            <label className="block text-[12.5px] font-medium text-foreground">
+              {isGrad ? `Angle (${gradAngle}°)` : `Shadow Blur (${shadowBlur}px)`}
+              <input
+                type="range"
+                min={0}
+                max={isGrad ? 360 : 80}
+                value={isGrad ? gradAngle : shadowBlur}
+                onChange={(e) => (isGrad ? setGradAngle(Number(e.target.value)) : setShadowBlur(Number(e.target.value)))}
+                className={RANGE_CLS + " mt-1.5 block"}
+              />
+            </label>
+            {!isGrad && (
+              <label className="block text-[12.5px] font-medium text-foreground">
+                Vertical Offset ({shadowY}px)
+                <input
+                  type="range"
+                  min={0}
+                  max={48}
+                  value={shadowY}
+                  onChange={(e) => setShadowY(Number(e.target.value))}
+                  className={RANGE_CLS + " mt-1.5 block"}
+                />
+              </label>
+            )}
+            <div>
+              <div className="mb-1.5 flex items-center justify-between">
+                <span className="text-[12px] font-medium text-muted-foreground">CSS Output</span>
+                <CopyButton value={cssRule} />
+              </div>
+              <textarea readOnly value={cssRule} className={TEXTAREA_CLS + " min-h-[100px]"} />
+            </div>
+          </div>
+        </SectionCard>
         <SectionCard title="Live Preview">
           <div
-            className="flex h-40 items-center justify-center rounded-2xl"
+            className="flex flex-1 min-h-[260px] items-center justify-center rounded-2xl border border-black/10 dark:border-white/10"
             style={isGrad ? { background: `linear-gradient(${gradAngle}deg, ${gradStart}, ${gradEnd})` } : undefined}
           >
             {!isGrad && (
               <div
-                className="h-24 w-48 rounded-2xl bg-white dark:bg-zinc-900 flex items-center justify-center font-semibold text-sm"
+                className="h-28 w-52 rounded-2xl bg-white dark:bg-zinc-900 flex items-center justify-center font-semibold text-sm"
                 style={{ boxShadow: `0 ${shadowY}px ${shadowBlur}px -4px rgba(0,0,0,0.3)` }}
               >
                 Dropmill Surface
               </div>
             )}
           </div>
-        </SectionCard>
-        <SectionCard title="CSS Output" right={<CopyButton value={cssRule} />}>
-          <pre className="font-mono text-[12px] whitespace-pre-wrap">{cssRule}</pre>
         </SectionCard>
       </div>
     );
@@ -459,47 +502,64 @@ export function ImageAndDesignView(props: ToolComponentProps) {
 
   if (impl === "gif-maker" && files.length >= 2) {
     return (
-      <div className="space-y-4">
-        <FileDropZone
-          accept="image/*"
-          multiple
-          label={`Loaded ${files.length} frames — drop more images for GIF`}
-          onFiles={(f) => setFiles((p) => [...p, ...f])}
-        />
-        <button
-          type="button"
-          className={BTN_PRIMARY}
-          disabled={busy}
-          onClick={async () => {
-            setBusy(true);
-            try {
-              const frames: { rgba: Uint8ClampedArray; delayMs: number }[] = [];
-              const w = 320;
-              const h = 240;
-              const c = document.createElement("canvas");
-              c.width = w;
-              c.height = h;
-              const ctx = c.getContext("2d")!;
-              for (const f of files.slice(0, 20)) {
-                const u = URL.createObjectURL(f);
-                const im = new Image();
-                await new Promise<void>((res) => {
-                  im.onload = () => res();
-                  im.src = u;
-                });
-                ctx.clearRect(0, 0, w, h);
-                ctx.drawImage(im, 0, 0, w, h);
-                frames.push({ rgba: ctx.getImageData(0, 0, w, h).data, delayMs: 450 });
-                URL.revokeObjectURL(u);
-              }
-              downloadBlob(encodeAnimatedGif(frames, w, h), "dropmill-animated.gif");
-            } finally {
-              setBusy(false);
-            }
-          }}
-        >
-          {busy ? "Encoding GIF89a…" : `Encode & Download Animated GIF (${files.length} frames)`}
-        </button>
+      <div className="studio-columns">
+        <SectionCard title="GIF frames & encoder">
+          <div className="voice-input">
+            <FileDropZone
+              accept="image/*"
+              multiple
+              label={`Loaded ${files.length} frames — drop more images for GIF`}
+              hint="Encodes up to 20 frames locally into GIF89a"
+              onFiles={(f) => setFiles((p) => [...p, ...f])}
+            />
+            <button
+              type="button"
+              className={BTN_PRIMARY}
+              disabled={busy}
+              onClick={async () => {
+                setBusy(true);
+                try {
+                  const frames: { rgba: Uint8ClampedArray; delayMs: number }[] = [];
+                  const w = 320;
+                  const h = 240;
+                  const c = document.createElement("canvas");
+                  c.width = w;
+                  c.height = h;
+                  const ctx = c.getContext("2d")!;
+                  for (const f of files.slice(0, 20)) {
+                    const u = URL.createObjectURL(f);
+                    const im = new Image();
+                    await new Promise<void>((res) => {
+                      im.onload = () => res();
+                      im.src = u;
+                    });
+                    ctx.clearRect(0, 0, w, h);
+                    ctx.drawImage(im, 0, 0, w, h);
+                    frames.push({ rgba: ctx.getImageData(0, 0, w, h).data, delayMs: 450 });
+                    URL.revokeObjectURL(u);
+                  }
+                  downloadBlob(encodeAnimatedGif(frames, w, h), "dropmill-animated.gif");
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            >
+              {busy ? "Encoding GIF89a…" : `Encode & Download Animated GIF (${files.length} frames)`}
+            </button>
+          </div>
+        </SectionCard>
+        <SectionCard title="Queued frames">
+          <div className="space-y-1.5 text-[12.5px]">
+            {files.slice(0, 20).map((f, idx) => (
+              <div key={idx} className="flex items-center justify-between rounded-lg border border-black/5 px-2.5 py-1.5">
+                <span className="truncate font-medium">
+                  Frame {idx + 1}: {f.name}
+                </span>
+                <span className="font-mono text-[11px] text-muted-foreground">{(f.size / 1024).toFixed(1)} KB</span>
+              </div>
+            ))}
+          </div>
+        </SectionCard>
       </div>
     );
   }
@@ -509,53 +569,60 @@ export function ImageAndDesignView(props: ToolComponentProps) {
     const savingsPct = processedBlob && files[0] ? Math.round((1 - processedBlob.size / files[0].size) * 100) : null;
     return (
       <div className="space-y-4">
-        <FileDropZone
-          accept="image/*"
-          multiple={impl === "batch-images" || Boolean(meta.multiple)}
-          label={
-            files.length
-              ? `${files.length} file(s) · ${files[0].name} (${dims.w}×${dims.h})`
-              : `Drop image(s) to ${meta.name.toLowerCase()}`
-          }
-          hint={meta.hint}
-          onFiles={setFiles}
-        />
-        {!files.length && (
-          <div className="flex justify-end">
-            <button
-              type="button"
-              onClick={() => createSampleImageFile().then((f) => setFiles([f]))}
-              className={BTN_SECONDARY}
-            >
-              Try Sample Image
-            </button>
-          </div>
-        )}
-        {imgSrc && (
-          <>
-            <div className="grid grid-cols-1 @md:grid-cols-2 @2xl:grid-cols-3 gap-3">
-              <SectionCard title="Target Format">
-                <select
-                  value={format}
-                  onChange={(e) => setFormat(e.target.value as typeof format)}
-                  className={INPUT_CLS}
+        <div className="studio-columns">
+          <SectionCard
+            title="Source & export settings"
+            right={
+              !files.length ? (
+                <button
+                  type="button"
+                  onClick={() => createSampleImageFile().then((f) => setFiles([f]))}
+                  className={BTN_SECONDARY}
                 >
-                  <option value="image/webp">WebP (Smallest)</option>
-                  <option value="image/jpeg">JPEG</option>
-                  <option value="image/png">PNG (Lossless)</option>
-                </select>
-              </SectionCard>
-              <SectionCard title={`Target Width (${targetW}px)`}>
-                <input
-                  type="number"
-                  min={16}
-                  max={4096}
-                  value={targetW}
-                  onChange={(e) => setTargetW(Number(e.target.value))}
-                  className={INPUT_CLS}
-                />
-              </SectionCard>
-              <SectionCard title={`Compression Quality (${Math.round(quality * 100)}%)`}>
+                  Try Sample Image
+                </button>
+              ) : null
+            }
+          >
+            <div className="voice-input">
+              <FileDropZone
+                accept="image/*"
+                multiple={impl === "batch-images" || Boolean(meta.multiple)}
+                label={
+                  files.length
+                    ? `${files.length} file(s) · ${files[0].name} (${dims.w}×${dims.h})`
+                    : `Drop image(s) to ${meta.name.toLowerCase()}`
+                }
+                hint={meta.hint}
+                onFiles={setFiles}
+              />
+              <div className="grid grid-cols-1 @md:grid-cols-2 gap-3">
+                <label className="block text-[12px] font-medium text-muted-foreground">
+                  Target Format
+                  <select
+                    value={format}
+                    onChange={(e) => setFormat(e.target.value as typeof format)}
+                    className={INPUT_CLS + " mt-1.5"}
+                  >
+                    <option value="image/webp">WebP (Smallest)</option>
+                    <option value="image/jpeg">JPEG</option>
+                    <option value="image/png">PNG (Lossless)</option>
+                  </select>
+                </label>
+                <label className="block text-[12px] font-medium text-muted-foreground">
+                  Target Width ({targetW}px)
+                  <input
+                    type="number"
+                    min={16}
+                    max={4096}
+                    value={targetW}
+                    onChange={(e) => setTargetW(Number(e.target.value))}
+                    className={INPUT_CLS + " mt-1.5"}
+                  />
+                </label>
+              </div>
+              <label className="block text-[12.5px] font-medium text-foreground">
+                Compression Quality ({Math.round(quality * 100)}%)
                 <input
                   type="range"
                   min={0.1}
@@ -563,24 +630,57 @@ export function ImageAndDesignView(props: ToolComponentProps) {
                   step={0.05}
                   value={quality}
                   onChange={(e) => setQuality(Number(e.target.value))}
-                  className={RANGE_CLS}
+                  className={RANGE_CLS + " mt-1.5 block"}
                 />
-              </SectionCard>
+              </label>
+              <div className="flex flex-wrap gap-2">
+                <DownloadButton
+                  label={busy ? "Optimizing…" : "Optimize & Download"}
+                  onClick={() => renderCanvasAndExport(meta.id)}
+                />
+              </div>
             </div>
-            <div className="grid grid-cols-1 @md:grid-cols-2 @2xl:grid-cols-3 gap-3">
-              <StatTile label="Original Size" value={`${(files[0].size / 1024).toFixed(1)} KB`} />
-              <StatTile
-                label="Output Size"
-                value={processedBlob ? `${(processedBlob.size / 1024).toFixed(1)} KB` : "Click Process"}
-              />
-              <StatTile label="Savings" value={savingsPct !== null ? `${savingsPct}%` : "—"} />
-            </div>
-            <DownloadButton
-              label={busy ? "Optimizing…" : "Optimize & Download"}
-              onClick={() => renderCanvasAndExport(meta.id)}
-            />
-          </>
-        )}
+          </SectionCard>
+
+          <SectionCard title="Preview & savings">
+            {imgSrc ? (
+              <div className="space-y-4">
+                <div className="checkerboard overflow-hidden rounded-xl border border-black/10 dark:border-white/10 p-2">
+                  <img src={imgSrc} alt="Preview" className="mx-auto max-h-64 w-full rounded-lg object-contain" />
+                </div>
+                <div className="grid grid-cols-1 @md:grid-cols-3 gap-2.5">
+                  <StatTile label="Original Size" value={`${(files[0].size / 1024).toFixed(1)} KB`} />
+                  <StatTile
+                    label="Output Size"
+                    value={processedBlob ? `${(processedBlob.size / 1024).toFixed(1)} KB` : "Ready"}
+                  />
+                  <StatTile label="Savings" value={savingsPct !== null ? `${savingsPct}%` : "—"} />
+                </div>
+              </div>
+            ) : (
+              <div className="flex flex-1 flex-col justify-between gap-4">
+                <div className="grid grid-cols-1 @md:grid-cols-3 gap-2.5">
+                  <StatTile label="Original Size" value="—" />
+                  <StatTile label="Output Format" value={format.split("/")[1].toUpperCase()} />
+                  <StatTile label="Quality" value={`${Math.round(quality * 100)}%`} />
+                </div>
+                <div className="editor-surface flex flex-1 min-h-[200px] items-center justify-center p-6 text-center text-[13px] text-secondary">
+                  Drop an image on the left (or click Try Sample Image) to inspect dimensions and optimize locally.
+                </div>
+              </div>
+            )}
+          </SectionCard>
+        </div>
+        <PipeBar
+          targets={[
+            { id: "images-to-pdf", label: "Image → PDF" },
+            { id: "offline-ocr", label: "Extract Text (OCR)" },
+          ]}
+          onPipe={onPipe}
+          getPayload={() => ({
+            files: processedBlob ? [new File([processedBlob], `${meta.id}.png`, { type: processedBlob.type })] : files,
+          })}
+        />
       </div>
     );
   }
@@ -588,41 +688,62 @@ export function ImageAndDesignView(props: ToolComponentProps) {
   // Focused Mode 2: Background Remover
   if (impl === "background-remover") {
     return (
-      <div className="space-y-4">
-        <FileDropZone
-          accept="image/*"
-          label={files.length ? files[0].name : "Drop image to remove solid/edge background"}
-          onFiles={setFiles}
-        />
-        {imgSrc && (
-          <>
-            <SectionCard title={`Color Similarity Tolerance (${bgTolerance})`}>
+      <div className="studio-columns">
+        <SectionCard
+          title="Source & tolerance"
+          right={
+            !files.length ? (
+              <button
+                type="button"
+                onClick={() => createSampleImageFile().then((f) => setFiles([f]))}
+                className={BTN_SECONDARY}
+              >
+                Try Sample Image
+              </button>
+            ) : null
+          }
+        >
+          <div className="voice-input">
+            <FileDropZone
+              accept="image/*"
+              label={files.length ? files[0].name : "Drop image to remove solid/edge background"}
+              hint="Samples top-left backdrop pixel and strips matching halo"
+              onFiles={setFiles}
+            />
+            <label className="block text-[12.5px] font-medium text-foreground">
+              Color Similarity Tolerance ({bgTolerance})
               <input
                 type="range"
                 min={8}
                 max={110}
                 value={bgTolerance}
                 onChange={(e) => setBgTolerance(Number(e.target.value))}
-                className={RANGE_CLS}
+                className={RANGE_CLS + " mt-1.5 block"}
               />
-            </SectionCard>
-            {cutoutUrl && (
-              <SectionCard
-                title="Transparent Cutout Preview"
-                right={
-                  <DownloadButton
-                    label="Download Transparent PNG"
-                    onClick={() => processedBlob && downloadBlob(processedBlob, `${meta.id}-transparent.png`)}
-                  />
-                }
-              >
-                <div className="checkerboard rounded-xl p-4">
-                  <img src={cutoutUrl} alt="Cutout" className="mx-auto max-h-72 object-contain" />
-                </div>
-              </SectionCard>
-            )}
-          </>
-        )}
+            </label>
+          </div>
+        </SectionCard>
+        <SectionCard
+          title="Transparent Cutout Preview"
+          right={
+            cutoutUrl && processedBlob ? (
+              <DownloadButton
+                label="Download Transparent PNG"
+                onClick={() => downloadBlob(processedBlob, `${meta.id}-transparent.png`)}
+              />
+            ) : null
+          }
+        >
+          {cutoutUrl ? (
+            <div className="checkerboard flex flex-1 min-h-[260px] items-center justify-center rounded-xl p-4">
+              <img src={cutoutUrl} alt="Cutout" className="mx-auto max-h-72 object-contain" />
+            </div>
+          ) : (
+            <div className="editor-surface flex flex-1 min-h-[260px] items-center justify-center p-6 text-center text-[13px] text-secondary">
+              Select an image on the left to preview the transparent cutout.
+            </div>
+          )}
+        </SectionCard>
       </div>
     );
   }
@@ -630,26 +751,42 @@ export function ImageAndDesignView(props: ToolComponentProps) {
   // Focused Mode 3: Metadata Inspector & EXIF Stripper
   if (impl === "image-metadata") {
     return (
-      <div className="space-y-4">
-        <FileDropZone
-          accept="image/*"
-          label={files.length ? files[0].name : "Drop image to inspect or strip EXIF/GPS metadata"}
-          onFiles={setFiles}
-        />
-        {files.length > 0 && (
-          <>
-            <div className="grid grid-cols-1 @md:grid-cols-2 gap-3">
-              <StatTile label="Dimensions" value={`${dims.w} × ${dims.h} px`} />
-              <StatTile label="File Size" value={`${(files[0].size / 1024).toFixed(1)} KB`} />
-              <StatTile label="MIME Type" value={files[0].type || "image"} />
-              <StatTile label="Privacy Action" value="Re-encode cleans all EXIF/GPS tags" />
-            </div>
-            <DownloadButton
-              label="Strip Metadata & Download Clean Copy"
-              onClick={() => renderCanvasAndExport(`${meta.id}-clean`)}
+      <div className="studio-columns">
+        <SectionCard title="Image source">
+          <div className="voice-input">
+            <FileDropZone
+              accept="image/*"
+              label={files.length ? files[0].name : "Drop image to inspect or strip EXIF/GPS metadata"}
+              hint="Re-encoding removes all camera, lens & GPS location tags"
+              onFiles={setFiles}
             />
-          </>
-        )}
+            {files.length > 0 && (
+              <DownloadButton
+                label="Strip Metadata & Download Clean Copy"
+                onClick={() => renderCanvasAndExport(`${meta.id}-clean`)}
+              />
+            )}
+          </div>
+        </SectionCard>
+        <SectionCard title="Metadata & Privacy Summary">
+          {files.length > 0 ? (
+            <div className="space-y-4">
+              <div className="grid grid-cols-1 @md:grid-cols-2 gap-3">
+                <StatTile label="Dimensions" value={`${dims.w} × ${dims.h} px`} />
+                <StatTile label="File Size" value={`${(files[0].size / 1024).toFixed(1)} KB`} />
+                <StatTile label="MIME Type" value={files[0].type || "image"} />
+                <StatTile label="Privacy Action" value="Re-encode strips EXIF/GPS" />
+              </div>
+              {imgSrc && (
+                <img src={imgSrc} alt="Preview" className="mx-auto max-h-56 rounded-xl border border-black/10 object-contain" />
+              )}
+            </div>
+          ) : (
+            <div className="editor-surface flex flex-1 min-h-[240px] items-center justify-center p-6 text-center text-[13px] text-secondary">
+              Drop a photo on the left to inspect dimensions and export an EXIF-free copy.
+            </div>
+          )}
+        </SectionCard>
       </div>
     );
   }
@@ -657,67 +794,83 @@ export function ImageAndDesignView(props: ToolComponentProps) {
   // Focused Mode 4: Split / Contact Sheet / Sprite Sheet
   if (impl === "image-split" || impl === "contact-sheet" || impl === "sprite-sheet") {
     return (
-      <div className="space-y-4">
-        <FileDropZone
-          accept="image/*"
-          label={files.length ? files[0].name : `Drop image for ${meta.name}`}
-          onFiles={setFiles}
-        />
-        {imgSrc && (
-          <>
+      <div className="studio-columns">
+        <SectionCard title="Source & slice grid">
+          <div className="voice-input">
+            <FileDropZone
+              accept="image/*"
+              label={files.length ? files[0].name : `Drop image for ${meta.name}`}
+              hint="Exports clean individual PNG tiles bundled in a ZIP"
+              onFiles={setFiles}
+            />
             <div className="grid grid-cols-1 @md:grid-cols-2 gap-3">
-              <SectionCard title="Columns">
+              <label className="block text-[12px] font-medium text-muted-foreground">
+                Columns
                 <input
                   type="number"
                   min={1}
                   max={10}
                   value={splitCols}
                   onChange={(e) => setSplitCols(Math.max(1, Number(e.target.value)))}
-                  className={INPUT_CLS}
+                  className={INPUT_CLS + " mt-1.5"}
                 />
-              </SectionCard>
-              <SectionCard title="Rows">
+              </label>
+              <label className="block text-[12px] font-medium text-muted-foreground">
+                Rows
                 <input
                   type="number"
                   min={1}
                   max={10}
                   value={splitRows}
                   onChange={(e) => setSplitRows(Math.max(1, Number(e.target.value)))}
-                  className={INPUT_CLS}
+                  className={INPUT_CLS + " mt-1.5"}
                 />
-              </SectionCard>
+              </label>
             </div>
-            <DownloadButton
-              label={`Split Into ${splitCols * splitRows} Tiles (.zip)`}
-              onClick={async () => {
-                const im = new Image();
-                await new Promise<void>((r) => {
-                  im.onload = () => r();
-                  im.src = imgSrc;
-                });
-                const tw = Math.floor(im.naturalWidth / splitCols);
-                const th = Math.floor(im.naturalHeight / splitRows);
-                const entries: Record<string, Uint8Array> = {};
-                const c = document.createElement("canvas");
-                c.width = tw;
-                c.height = th;
-                const ctx = c.getContext("2d")!;
-                for (let r = 0; r < splitRows; r++) {
-                  for (let col = 0; col < splitCols; col++) {
-                    ctx.clearRect(0, 0, tw, th);
-                    ctx.drawImage(im, col * tw, r * th, tw, th, 0, 0, tw, th);
-                    const b = await new Promise<Blob>((res) => c.toBlob((bl) => res(bl!), "image/png"));
-                    entries[`tile-r${r + 1}-c${col + 1}.png`] = new Uint8Array(await b.arrayBuffer());
+            {imgSrc && (
+              <DownloadButton
+                label={`Split Into ${splitCols * splitRows} Tiles (.zip)`}
+                onClick={async () => {
+                  const im = new Image();
+                  await new Promise<void>((r) => {
+                    im.onload = () => r();
+                    im.src = imgSrc;
+                  });
+                  const tw = Math.floor(im.naturalWidth / splitCols);
+                  const th = Math.floor(im.naturalHeight / splitRows);
+                  const entries: Record<string, Uint8Array> = {};
+                  const c = document.createElement("canvas");
+                  c.width = tw;
+                  c.height = th;
+                  const ctx = c.getContext("2d")!;
+                  for (let r = 0; r < splitRows; r++) {
+                    for (let col = 0; col < splitCols; col++) {
+                      ctx.clearRect(0, 0, tw, th);
+                      ctx.drawImage(im, col * tw, r * th, tw, th, 0, 0, tw, th);
+                      const b = await new Promise<Blob>((res) => c.toBlob((bl) => res(bl!), "image/png"));
+                      entries[`tile-r${r + 1}-c${col + 1}.png`] = new Uint8Array(await b.arrayBuffer());
+                    }
                   }
-                }
-                downloadBlob(
-                  new Blob([zipSync(entries) as unknown as BlobPart], { type: "application/zip" }),
-                  "sliced-tiles.zip",
-                );
-              }}
-            />
-          </>
-        )}
+                  downloadBlob(
+                    new Blob([zipSync(entries) as unknown as BlobPart], { type: "application/zip" }),
+                    "sliced-tiles.zip",
+                  );
+                }}
+              />
+            )}
+          </div>
+        </SectionCard>
+        <SectionCard title={`Tile Preview (${splitCols}×${splitRows} grid)`}>
+          {imgSrc ? (
+            <div className="flex flex-1 items-center justify-center">
+              <img src={imgSrc} alt="Grid source" className="max-h-80 w-full rounded-xl object-contain" />
+            </div>
+          ) : (
+            <div className="editor-surface flex flex-1 min-h-[240px] items-center justify-center p-6 text-center text-[13px] text-secondary">
+              Select an image to slice into {splitCols * splitRows} PNG tiles.
+            </div>
+          )}
+        </SectionCard>
       </div>
     );
   }
@@ -725,57 +878,58 @@ export function ImageAndDesignView(props: ToolComponentProps) {
   // Focused Mode 5: Photo Editor, Effects, Transform, Redact, Watermark, Caption, ASCII
   return (
     <div className="space-y-4">
-      <FileDropZone
-        accept="image/*"
-        multiple={Boolean(meta.multiple)}
-        label={files.length ? `${files[0].name} (${dims.w}×${dims.h})` : "Drop an image to edit"}
-        hint={impl === "image-redact" ? "Drag rectangles directly on the preview below to redact" : meta.hint}
-        onFiles={setFiles}
-      />
-      {!files.length && (
-        <div className="flex justify-end">
-          <button
-            type="button"
-            onClick={() => createSampleImageFile().then((f) => setFiles([f]))}
-            className={BTN_SECONDARY}
-          >
-            Try Sample Image
-          </button>
-        </div>
-      )}
+      <div className="studio-columns">
+        <SectionCard
+          title="Image & adjustments"
+          right={
+            !files.length ? (
+              <button
+                type="button"
+                onClick={() => createSampleImageFile().then((f) => setFiles([f]))}
+                className={BTN_SECONDARY}
+              >
+                Try Sample Image
+              </button>
+            ) : null
+          }
+        >
+          <div className="voice-input">
+            <FileDropZone
+              accept="image/*"
+              multiple={Boolean(meta.multiple)}
+              label={files.length ? `${files[0].name} (${dims.w}×${dims.h})` : "Drop an image to edit"}
+              hint={impl === "image-redact" ? "Drag rectangles directly on the preview to redact" : meta.hint}
+              onFiles={setFiles}
+            />
 
-      {imgSrc && (
-        <>
-          <div className="grid grid-cols-1 @md:grid-cols-2 gap-3">
-            <SectionCard title="Export Format">
-              <select value={format} onChange={(e) => setFormat(e.target.value as typeof format)} className={INPUT_CLS}>
-                <option value="image/webp">WebP</option>
-                <option value="image/png">PNG</option>
-                <option value="image/jpeg">JPEG</option>
-              </select>
-            </SectionCard>
-            <SectionCard title={`Width (${targetW}px)`}>
-              <input
-                type="number"
-                min={16}
-                max={4096}
-                value={targetW}
-                onChange={(e) => setTargetW(Number(e.target.value))}
-                className={INPUT_CLS}
-              />
-            </SectionCard>
-            <SectionCard title={`Quality (${Math.round(quality * 100)}%)`}>
-              <input
-                type="range"
-                min={0.1}
-                max={1}
-                step={0.05}
-                value={quality}
-                onChange={(e) => setQuality(Number(e.target.value))}
-                className={RANGE_CLS}
-              />
-            </SectionCard>
-            <SectionCard title={`Transform (${rotateDeg}°)`}>
+            <div className="grid grid-cols-1 @md:grid-cols-2 gap-3">
+              <label className="block text-[12px] font-medium text-muted-foreground">
+                Export Format
+                <select
+                  value={format}
+                  onChange={(e) => setFormat(e.target.value as typeof format)}
+                  className={INPUT_CLS + " mt-1.5"}
+                >
+                  <option value="image/webp">WebP</option>
+                  <option value="image/png">PNG</option>
+                  <option value="image/jpeg">JPEG</option>
+                </select>
+              </label>
+              <label className="block text-[12px] font-medium text-muted-foreground">
+                Width ({targetW}px)
+                <input
+                  type="number"
+                  min={16}
+                  max={4096}
+                  value={targetW}
+                  onChange={(e) => setTargetW(Number(e.target.value))}
+                  className={INPUT_CLS + " mt-1.5"}
+                />
+              </label>
+            </div>
+
+            <div>
+              <div className="mb-1.5 text-[12px] font-medium text-muted-foreground">Transform ({rotateDeg}°)</div>
               <div className="flex flex-wrap gap-1.5">
                 <button type="button" onClick={() => setRotateDeg((d) => (d + 90) % 360)} className={BTN_SECONDARY}>
                   +90°
@@ -800,123 +954,85 @@ export function ImageAndDesignView(props: ToolComponentProps) {
                   </button>
                 )}
               </div>
-            </SectionCard>
-          </div>
+            </div>
 
-          <div className="grid grid-cols-1 @md:grid-cols-2 gap-3">
-            <SectionCard title={`Brightness (${brightness}%)`}>
-              <input
-                type="range"
-                min={30}
-                max={200}
-                value={brightness}
-                onChange={(e) => setBrightness(Number(e.target.value))}
-                className={RANGE_CLS}
-              />
-            </SectionCard>
-            <SectionCard title={`Contrast (${contrast}%)`}>
-              <input
-                type="range"
-                min={30}
-                max={200}
-                value={contrast}
-                onChange={(e) => setContrast(Number(e.target.value))}
-                className={RANGE_CLS}
-              />
-            </SectionCard>
-            <SectionCard title={`Saturate (${saturate}%)`}>
-              <input
-                type="range"
-                min={0}
-                max={200}
-                value={saturate}
-                onChange={(e) => setSaturate(Number(e.target.value))}
-                className={RANGE_CLS}
-              />
-            </SectionCard>
-            <SectionCard title={`Blur (${blurPx}px)`}>
-              <input
-                type="range"
-                min={0}
-                max={24}
-                value={blurPx}
-                onChange={(e) => setBlurPx(Number(e.target.value))}
-                className={RANGE_CLS}
-              />
-            </SectionCard>
-          </div>
-
-          {(impl === "image-watermark" || impl === "image-caption") && (
-            <SectionCard title="Overlay Text">
-              <input value={watermarkText} onChange={(e) => setWatermarkText(e.target.value)} className={INPUT_CLS} />
-            </SectionCard>
-          )}
-
-          <div className="grid grid-cols-1 @md:grid-cols-2 gap-3 items-start">
-            <SectionCard title="Live Preview">
-              <div className="relative overflow-hidden rounded-xl">
-                <img
-                  src={imgSrc}
-                  alt="Preview"
-                  onPointerDown={(e) => {
-                    if (impl !== "image-redact") return;
-                    const r = e.currentTarget.getBoundingClientRect();
-                    redactStartRef.current = { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height };
-                  }}
-                  onPointerUp={(e) => {
-                    if (impl !== "image-redact" || !redactStartRef.current) return;
-                    const r = e.currentTarget.getBoundingClientRect();
-                    const s = redactStartRef.current;
-                    redactStartRef.current = null;
-                    const ex = (e.clientX - r.left) / r.width;
-                    const ey = (e.clientY - r.top) / r.height;
-                    setRedactRects((prev) => [
-                      ...prev,
-                      { x: Math.min(s.x, ex), y: Math.min(s.y, ey), w: Math.abs(ex - s.x), h: Math.abs(ey - s.y) },
-                    ]);
-                  }}
-                  className={`max-h-72 w-full rounded-xl object-contain select-none ${impl === "image-redact" ? "cursor-crosshair" : ""}`}
-                  style={{
-                    filter: `brightness(${brightness}%) contrast(${contrast}%) saturate(${saturate}%) blur(${blurPx}px) grayscale(${grayscale}%) sepia(${sepia}%)`,
-                    transform: `rotate(${rotateDeg}deg) scaleX(${flipX ? -1 : 1})`,
-                  }}
+            <div className="grid grid-cols-1 @md:grid-cols-2 gap-3">
+              <label className="block text-[12px] font-medium text-foreground">
+                Quality ({Math.round(quality * 100)}%)
+                <input
+                  type="range"
+                  min={0.1}
+                  max={1}
+                  step={0.05}
+                  value={quality}
+                  onChange={(e) => setQuality(Number(e.target.value))}
+                  className={RANGE_CLS + " mt-1 block"}
                 />
-                {redactRects.map((rr, i) => (
-                  <div
-                    key={i}
-                    className="pointer-events-none absolute bg-black/95"
-                    style={{
-                      left: `${rr.x * 100}%`,
-                      top: `${rr.y * 100}%`,
-                      width: `${rr.w * 100}%`,
-                      height: `${rr.h * 100}%`,
-                    }}
-                  />
-                ))}
-              </div>
-            </SectionCard>
+              </label>
+              <label className="block text-[12px] font-medium text-foreground">
+                Brightness ({brightness}%)
+                <input
+                  type="range"
+                  min={30}
+                  max={200}
+                  value={brightness}
+                  onChange={(e) => setBrightness(Number(e.target.value))}
+                  className={RANGE_CLS + " mt-1 block"}
+                />
+              </label>
+              <label className="block text-[12px] font-medium text-foreground">
+                Contrast ({contrast}%)
+                <input
+                  type="range"
+                  min={30}
+                  max={200}
+                  value={contrast}
+                  onChange={(e) => setContrast(Number(e.target.value))}
+                  className={RANGE_CLS + " mt-1 block"}
+                />
+              </label>
+              <label className="block text-[12px] font-medium text-foreground">
+                Saturate ({saturate}%)
+                <input
+                  type="range"
+                  min={0}
+                  max={200}
+                  value={saturate}
+                  onChange={(e) => setSaturate(Number(e.target.value))}
+                  className={RANGE_CLS + " mt-1 block"}
+                />
+              </label>
+              <label className="block text-[12px] font-medium text-foreground @md:col-span-2">
+                Blur ({blurPx}px)
+                <input
+                  type="range"
+                  min={0}
+                  max={24}
+                  value={blurPx}
+                  onChange={(e) => setBlurPx(Number(e.target.value))}
+                  className={RANGE_CLS + " mt-1 block"}
+                />
+              </label>
+            </div>
 
-            <div className="space-y-3">
-              <SectionCard title="Extracted Palette">
-                <div className="flex flex-wrap gap-2">
-                  {palette.map((c) => (
-                    <button
-                      key={c}
-                      type="button"
-                      onClick={() => navigator.clipboard?.writeText(c)}
-                      className="flex items-center gap-1.5 rounded-lg border border-black/10 px-2 py-1 text-[11px] font-mono"
-                    >
-                      <span
-                        className="h-3.5 w-3.5 rounded-full border border-black/10"
-                        style={{ backgroundColor: c }}
-                      />
-                      {c}
-                    </button>
-                  ))}
-                </div>
-              </SectionCard>
+            {(impl === "image-watermark" || impl === "image-caption") && (
+              <label className="block text-[12px] font-medium text-muted-foreground">
+                Overlay Text
+                <input
+                  value={watermarkText}
+                  onChange={(e) => setWatermarkText(e.target.value)}
+                  className={INPUT_CLS + " mt-1.5"}
+                />
+              </label>
+            )}
+          </div>
+        </SectionCard>
 
-              {impl === "favicon-generator" ? (
+        <SectionCard
+          title="Live Preview"
+          right={
+            imgSrc ? (
+              impl === "favicon-generator" ? (
                 <DownloadButton
                   label="Download Favicon Pack (.zip)"
                   onClick={async () => {
@@ -941,26 +1057,110 @@ export function ImageAndDesignView(props: ToolComponentProps) {
                   }}
                 />
               ) : (
-                <div className="flex flex-wrap gap-2">
-                  <DownloadButton
-                    label={busy ? "Processing…" : "Process & Download"}
-                    onClick={() => renderCanvasAndExport(meta.id)}
+                <DownloadButton
+                  label={busy ? "Processing…" : "Process & Download"}
+                  onClick={() => renderCanvasAndExport(meta.id)}
+                />
+              )
+            ) : null
+          }
+        >
+          {imgSrc ? (
+            <div className="space-y-4">
+              <div className="checkerboard relative overflow-hidden rounded-xl border border-black/10 dark:border-white/10 p-2">
+                <img
+                  src={imgSrc}
+                  alt="Preview"
+                  onPointerDown={(e) => {
+                    if (impl !== "image-redact") return;
+                    const r = e.currentTarget.getBoundingClientRect();
+                    redactStartRef.current = { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height };
+                  }}
+                  onPointerUp={(e) => {
+                    if (impl !== "image-redact" || !redactStartRef.current) return;
+                    const r = e.currentTarget.getBoundingClientRect();
+                    const s = redactStartRef.current;
+                    redactStartRef.current = null;
+                    const ex = (e.clientX - r.left) / r.width;
+                    const ey = (e.clientY - r.top) / r.height;
+                    setRedactRects((prev) => [
+                      ...prev,
+                      { x: Math.min(s.x, ex), y: Math.min(s.y, ey), w: Math.abs(ex - s.x), h: Math.abs(ey - s.y) },
+                    ]);
+                  }}
+                  className={`max-h-[340px] w-full rounded-lg object-contain select-none ${impl === "image-redact" ? "cursor-crosshair" : ""}`}
+                  style={{
+                    filter: `brightness(${brightness}%) contrast(${contrast}%) saturate(${saturate}%) blur(${blurPx}px) grayscale(${grayscale}%) sepia(${sepia}%)`,
+                    transform: `rotate(${rotateDeg}deg) scaleX(${flipX ? -1 : 1})`,
+                  }}
+                />
+                {redactRects.map((rr, i) => (
+                  <div
+                    key={i}
+                    className="pointer-events-none absolute bg-black/95"
+                    style={{
+                      left: `${rr.x * 100}%`,
+                      top: `${rr.y * 100}%`,
+                      width: `${rr.w * 100}%`,
+                      height: `${rr.h * 100}%`,
+                    }}
                   />
+                ))}
+              </div>
+
+              <div>
+                <div className="mb-1.5 flex items-center justify-between text-[12px] font-medium text-muted-foreground">
+                  <span>Extracted Palette</span>
                   {processedBlob && (
-                    <StatTile label="Output Size" value={`${(processedBlob.size / 1024).toFixed(1)} KB`} />
+                    <span className="font-mono text-foreground">
+                      Output: {(processedBlob.size / 1024).toFixed(1)} KB
+                    </span>
                   )}
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {palette.map((c) => (
+                    <button
+                      key={c}
+                      type="button"
+                      onClick={() => navigator.clipboard?.writeText(c)}
+                      className="flex items-center gap-1.5 rounded-lg border border-black/10 px-2 py-1 text-[11px] font-mono"
+                    >
+                      <span
+                        className="h-3.5 w-3.5 rounded-full border border-black/10"
+                        style={{ backgroundColor: c }}
+                      />
+                      {c}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {impl === "image-ascii" && asciiArt && (
+                <div>
+                  <div className="mb-1.5 flex items-center justify-between">
+                    <span className="text-[12px] font-medium text-muted-foreground">ASCII Art</span>
+                    <CopyButton value={asciiArt} />
+                  </div>
+                  <pre className="overflow-x-auto rounded-xl border border-black/10 p-3 font-mono text-[9px] leading-[1.05]">
+                    {asciiArt}
+                  </pre>
                 </div>
               )}
             </div>
-          </div>
-
-          {impl === "image-ascii" && asciiArt && (
-            <SectionCard title="ASCII Art" right={<CopyButton value={asciiArt} />}>
-              <pre className="overflow-x-auto font-mono text-[9px] leading-[1.05]">{asciiArt}</pre>
-            </SectionCard>
+          ) : (
+            <div className="flex flex-1 flex-col justify-between gap-4">
+              <div className="grid grid-cols-1 @md:grid-cols-3 gap-2.5">
+                <StatTile label="Format" value={format.split("/")[1].toUpperCase()} />
+                <StatTile label="Target Width" value={`${targetW}px`} />
+                <StatTile label="Processing" value="100% On-Device" />
+              </div>
+              <div className="editor-surface flex flex-1 min-h-[240px] items-center justify-center p-6 text-center text-[13px] text-secondary">
+                Drop an image on the left (or click Try Sample Image) to edit filters, transform, extract palette & export.
+              </div>
+            </div>
           )}
-        </>
-      )}
+        </SectionCard>
+      </div>
 
       <PipeBar
         targets={[

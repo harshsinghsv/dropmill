@@ -100,6 +100,15 @@ export function getLazyToolComponent(category: string, id: string): ComponentTyp
   return LazyComp;
 }
 
+export function preloadToolModule(category: string, id: string, impl?: string) {
+  const loader = TOOL_MODULES[`../tools/${category}/${id}.tsx`];
+  if (loader) void loader();
+  const engineId = impl ?? TOOL_BY_ID.get(id)?.impl;
+  if (engineId) {
+    void import("../tools/_engines/resolveEngine").then((m) => m.preloadEngine(engineId));
+  }
+}
+
 export function getCategory(slug: string): CategoryMeta | undefined {
   return CAT_BY_SLUG.get(slug);
 }

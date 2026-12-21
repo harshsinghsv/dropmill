@@ -1,22 +1,26 @@
 import { lazy } from "react";
 import type { ToolComponentProps } from "@/engines/types";
-const CreatorsAndDocsView = lazy(() =>
-  import("./CreatorsAndDocsView").then((m) => ({ default: m.CreatorsAndDocsView })),
-);
-const DevAndDataView = lazy(() => import("./DevAndDataView").then((m) => ({ default: m.DevAndDataView })));
-const DevGrowthAndHardwareView = lazy(() =>
-  import("./DevGrowthAndHardwareView").then((m) => ({ default: m.DevGrowthAndHardwareView })),
-);
-const FormulaAndCalcView = lazy(() => import("./FormulaAndCalcView").then((m) => ({ default: m.FormulaAndCalcView })));
-const ImageAndDesignView = lazy(() => import("./ImageAndDesignView").then((m) => ({ default: m.ImageAndDesignView })));
-const NewFeaturesView = lazy(() => import("./NewFeaturesView").then((m) => ({ default: m.NewFeaturesView })));
-const PdfProView = lazy(() => import("./PdfProView").then((m) => ({ default: m.PdfProView })));
-const SecurityFileMediaView = lazy(() =>
-  import("./SecurityFileMediaView").then((m) => ({ default: m.SecurityFileMediaView })),
-);
-const TextAndMarkdownView = lazy(() =>
-  import("./TextAndMarkdownView").then((m) => ({ default: m.TextAndMarkdownView })),
-);
+const loadCreatorsAndDocs = () => import("./CreatorsAndDocsView").then((m) => ({ default: m.CreatorsAndDocsView }));
+const loadDevAndData = () => import("./DevAndDataView").then((m) => ({ default: m.DevAndDataView }));
+const loadDevGrowthAndHardware = () =>
+  import("./DevGrowthAndHardwareView").then((m) => ({ default: m.DevGrowthAndHardwareView }));
+const loadFormulaAndCalc = () => import("./FormulaAndCalcView").then((m) => ({ default: m.FormulaAndCalcView }));
+const loadImageAndDesign = () => import("./ImageAndDesignView").then((m) => ({ default: m.ImageAndDesignView }));
+const loadNewFeatures = () => import("./NewFeaturesView").then((m) => ({ default: m.NewFeaturesView }));
+const loadPdfPro = () => import("./PdfProView").then((m) => ({ default: m.PdfProView }));
+const loadSecurityFileMedia = () =>
+  import("./SecurityFileMediaView").then((m) => ({ default: m.SecurityFileMediaView }));
+const loadTextAndMarkdown = () => import("./TextAndMarkdownView").then((m) => ({ default: m.TextAndMarkdownView }));
+
+const CreatorsAndDocsView = lazy(loadCreatorsAndDocs);
+const DevAndDataView = lazy(loadDevAndData);
+const DevGrowthAndHardwareView = lazy(loadDevGrowthAndHardware);
+const FormulaAndCalcView = lazy(loadFormulaAndCalc);
+const ImageAndDesignView = lazy(loadImageAndDesign);
+const NewFeaturesView = lazy(loadNewFeatures);
+const PdfProView = lazy(loadPdfPro);
+const SecurityFileMediaView = lazy(loadSecurityFileMedia);
+const TextAndMarkdownView = lazy(loadTextAndMarkdown);
 
 const FORMULA_CALC_IMPLS = new Set([
   "aspect-ratio",
@@ -189,6 +193,18 @@ const DEV_GROWTH_HARDWARE_IMPLS = new Set([
   "og-meta-generator",
   "tailwind-palette-generator",
 ]);
+
+export function preloadEngine(impl: string) {
+  if (CREATORS_DOCS_IMPLS.has(impl)) void loadCreatorsAndDocs();
+  else if (DEV_GROWTH_HARDWARE_IMPLS.has(impl)) void loadDevGrowthAndHardware();
+  else if (NEW_FEATURES_IMPLS.has(impl)) void loadNewFeatures();
+  else if (FORMULA_CALC_IMPLS.has(impl)) void loadFormulaAndCalc();
+  else if (TEXT_MARKDOWN_IMPLS.has(impl)) void loadTextAndMarkdown();
+  else if (DEV_DATA_IMPLS.has(impl)) void loadDevAndData();
+  else if (IMAGE_DESIGN_IMPLS.has(impl)) void loadImageAndDesign();
+  else if (PDF_PRO_IMPLS.has(impl)) void loadPdfPro();
+  else void loadSecurityFileMedia();
+}
 
 export function ToolEngineRenderer(props: ToolComponentProps) {
   const { impl } = props.meta;

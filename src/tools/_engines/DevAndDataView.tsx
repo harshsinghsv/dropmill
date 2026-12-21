@@ -193,29 +193,38 @@ export function DevAndDataView({ meta, initialData, onPipe }: ToolComponentProps
   if (impl === "network-tools") {
     const net = calcSubnet(cidr);
     return (
-      <div className="space-y-4">
+      <div className="studio-columns">
         <SectionCard title="IPv4 CIDR Block">
-          <input
-            value={cidr}
-            onChange={(e) => setCidr(e.target.value)}
-            className={INPUT_CLS + " font-mono"}
-            placeholder="192.168.1.0/24"
-          />
-        </SectionCard>
-        {net ? (
-          <div className="grid grid-cols-1 @md:grid-cols-2 @2xl:grid-cols-3 gap-3">
-            <StatTile label="Network Address" value={net.network} />
-            <StatTile label="Broadcast" value={net.broadcast} />
-            <StatTile label="Subnet Mask" value={net.netmask} />
-            <StatTile label="First Host" value={net.firstHost} />
-            <StatTile label="Last Host" value={net.lastHost} />
-            <StatTile label="Usable Hosts" value={net.usableHosts.toLocaleString()} />
+          <div className="space-y-3">
+            <input
+              value={cidr}
+              onChange={(e) => setCidr(e.target.value)}
+              className={INPUT_CLS + " font-mono"}
+              placeholder="192.168.1.0/24"
+            />
+            <div className="flex flex-wrap gap-1.5">
+              {["192.168.10.42/24", "10.0.0.0/16", "172.16.4.0/22"].map((ex) => (
+                <button key={ex} type="button" onClick={() => setCidr(ex)} className={BTN_SECONDARY}>
+                  {ex}
+                </button>
+              ))}
+            </div>
           </div>
-        ) : (
-          <SectionCard>
-            <div className="text-[12px] text-[var(--ios-red)]">Enter a valid IPv4 CIDR (e.g. 10.0.0.0/16)</div>
-          </SectionCard>
-        )}
+        </SectionCard>
+        <SectionCard title="Subnet Breakdown">
+          {net ? (
+            <div className="grid grid-cols-1 @md:grid-cols-2 gap-3">
+              <StatTile label="Network Address" value={net.network} />
+              <StatTile label="Broadcast" value={net.broadcast} />
+              <StatTile label="Subnet Mask" value={net.netmask} />
+              <StatTile label="First Host" value={net.firstHost} />
+              <StatTile label="Last Host" value={net.lastHost} />
+              <StatTile label="Usable Hosts" value={net.usableHosts.toLocaleString()} />
+            </div>
+          ) : (
+            <div className="text-[12.5px] text-[var(--ios-red)]">Enter a valid IPv4 CIDR (e.g. 10.0.0.0/16)</div>
+          )}
+        </SectionCard>
       </div>
     );
   }
@@ -229,31 +238,40 @@ export function DevAndDataView({ meta, initialData, onPipe }: ToolComponentProps
     const d = new Date(unixTs * 1000);
     const valid = !Number.isNaN(d.getTime());
     return (
-      <div className="space-y-4">
+      <div className="studio-columns">
         <SectionCard title="Unix Timestamp (seconds)">
-          <div className="flex gap-2">
-            <input
-              type="number"
-              value={unixTs}
-              onChange={(e) => setUnixTs(Number(e.target.value))}
-              className={INPUT_CLS + " font-mono"}
-            />
-            <button type="button" onClick={() => setUnixTs(Math.floor(Date.now() / 1000))} className={BTN_PRIMARY}>
-              Now
-            </button>
+          <div className="space-y-3">
+            <div className="flex gap-2">
+              <input
+                type="number"
+                value={unixTs}
+                onChange={(e) => setUnixTs(Number(e.target.value))}
+                className={INPUT_CLS + " font-mono"}
+              />
+              <button type="button" onClick={() => setUnixTs(Math.floor(Date.now() / 1000))} className={BTN_PRIMARY}>
+                Now
+              </button>
+            </div>
+            <p className="text-xs text-secondary">
+              Converts epoch seconds instantly to UTC ISO-8601, your local clock, Tokyo, and New York timezones.
+            </p>
           </div>
         </SectionCard>
-        {valid && (
-          <div className="grid grid-cols-1 @md:grid-cols-2 gap-3">
-            <StatTile label="ISO 8601 (UTC)" value={d.toISOString()} />
-            <StatTile label="Local Date & Time" value={d.toLocaleString()} />
-            <StatTile label="Tokyo (Asia/Tokyo)" value={d.toLocaleString("en-US", { timeZone: "Asia/Tokyo" })} />
-            <StatTile
-              label="New York (America/New_York)"
-              value={d.toLocaleString("en-US", { timeZone: "America/New_York" })}
-            />
-          </div>
-        )}
+        <SectionCard title="Converted Dates & Timezones">
+          {valid ? (
+            <div className="grid grid-cols-1 @md:grid-cols-2 gap-3">
+              <StatTile label="ISO 8601 (UTC)" value={d.toISOString()} />
+              <StatTile label="Local Date & Time" value={d.toLocaleString()} />
+              <StatTile label="Tokyo (Asia/Tokyo)" value={d.toLocaleString("en-US", { timeZone: "Asia/Tokyo" })} />
+              <StatTile
+                label="New York (America/New_York)"
+                value={d.toLocaleString("en-US", { timeZone: "America/New_York" })}
+              />
+            </div>
+          ) : (
+            <div className="text-xs text-secondary">Enter a valid Unix timestamp.</div>
+          )}
+        </SectionCard>
       </div>
     );
   }
@@ -302,26 +320,31 @@ export function DevAndDataView({ meta, initialData, onPipe }: ToolComponentProps
     const bits = [0o400, 0o200, 0o100, 0o040, 0o020, 0o010, 0o004, 0o002, 0o001];
     const syms = bits.map((b, i) => (chmod & b ? "rwxrwxrwx"[i] : "-")).join("");
     return (
-      <div className="space-y-4">
-        <div className="grid grid-cols-1 @md:grid-cols-2 @2xl:grid-cols-3 gap-3">
-          {["Owner", "Group", "Public"].map((who, row) => (
-            <SectionCard key={who} title={who}>
-              {["Read", "Write", "Execute"].map((perm, col) => {
-                const bit = bits[row * 3 + col];
-                return (
-                  <label key={perm} className="flex items-center gap-2 py-1 text-[12px]">
-                    <input type="checkbox" checked={Boolean(chmod & bit)} onChange={() => setChmod((c) => c ^ bit)} />
-                    <span>{perm}</span>
-                  </label>
-                );
-              })}
-            </SectionCard>
-          ))}
-        </div>
-        <div className="grid grid-cols-2 gap-3">
-          <StatTile label="Octal" value={`chmod ${oct}`} />
-          <StatTile label="Symbolic" value={`-${syms}`} />
-        </div>
+      <div className="studio-columns">
+        <SectionCard title="Permission Matrix">
+          <div className="grid grid-cols-1 @md:grid-cols-3 gap-3">
+            {["Owner", "Group", "Public"].map((who, row) => (
+              <div key={who} className="rounded-xl border border-black/10 dark:border-white/10 p-3">
+                <div className="mb-1.5 text-[12px] font-semibold text-foreground">{who}</div>
+                {["Read", "Write", "Execute"].map((perm, col) => {
+                  const bit = bits[row * 3 + col];
+                  return (
+                    <label key={perm} className="flex items-center gap-2 py-1 text-[12.5px]">
+                      <input type="checkbox" checked={Boolean(chmod & bit)} onChange={() => setChmod((c) => c ^ bit)} />
+                      <span>{perm}</span>
+                    </label>
+                  );
+                })}
+              </div>
+            ))}
+          </div>
+        </SectionCard>
+        <SectionCard title="Computed UNIX Permissions" right={<CopyButton value={`chmod ${oct}`} />}>
+          <div className="grid grid-cols-1 @md:grid-cols-2 gap-3">
+            <StatTile label="Octal" value={`chmod ${oct}`} />
+            <StatTile label="Symbolic" value={`-${syms}`} />
+          </div>
+        </SectionCard>
       </div>
     );
   }
@@ -355,10 +378,10 @@ export function DevAndDataView({ meta, initialData, onPipe }: ToolComponentProps
     const parts = cronExpr.trim().split(/\s+/);
     const labels = ["Minute", "Hour", "Day (Month)", "Month", "Day (Week)"];
     return (
-      <div className="space-y-4">
-        <SectionCard title="5-Field Cron Expression">
+      <div className="studio-columns">
+        <SectionCard title="5-Field Cron Expression" right={<CopyButton value={cronExpr} />}>
           <input value={cronExpr} onChange={(e) => setCronExpr(e.target.value)} className={INPUT_CLS + " font-mono"} />
-          <div className="mt-2 flex flex-wrap gap-1.5">
+          <div className="mt-3 flex flex-wrap gap-1.5">
             {["*/5 * * * *", "0 9 * * 1-5", "0 0 * * 0", "30 2 1 * *"].map((c) => (
               <button key={c} type="button" onClick={() => setCronExpr(c)} className={BTN_SECONDARY}>
                 {c}
@@ -366,11 +389,13 @@ export function DevAndDataView({ meta, initialData, onPipe }: ToolComponentProps
             ))}
           </div>
         </SectionCard>
-        <div className="grid grid-cols-2 @lg:grid-cols-5 gap-2">
-          {labels.map((lbl, i) => (
-            <StatTile key={lbl} label={lbl} value={parts[i] ?? "—"} />
-          ))}
-        </div>
+        <SectionCard title="Parsed Schedule Fields">
+          <div className="grid grid-cols-2 @md:grid-cols-3 gap-2.5">
+            {labels.map((lbl, i) => (
+              <StatTile key={lbl} label={lbl} value={parts[i] ?? "—"} />
+            ))}
+          </div>
+        </SectionCard>
       </div>
     );
   }
@@ -378,21 +403,23 @@ export function DevAndDataView({ meta, initialData, onPipe }: ToolComponentProps
   if (impl === "git-tools") {
     const gi = buildGitignore(gitStack);
     return (
-      <div className="space-y-4">
-        <div className="flex flex-wrap gap-1.5">
-          {["Node / TypeScript", "Next.js", "Python", "Rust", "Go"].map((s) => (
-            <button
-              key={s}
-              type="button"
-              onClick={() => setGitStack(s)}
-              className={gitStack === s ? BTN_PRIMARY : BTN_SECONDARY}
-            >
-              {s}
-            </button>
-          ))}
-        </div>
+      <div className="studio-columns">
+        <SectionCard title="Stack Preset">
+          <div className="flex flex-wrap gap-2">
+            {["Node / TypeScript", "Next.js", "Python", "Rust", "Go"].map((s) => (
+              <button
+                key={s}
+                type="button"
+                onClick={() => setGitStack(s)}
+                className={gitStack === s ? BTN_PRIMARY : BTN_SECONDARY}
+              >
+                {s}
+              </button>
+            ))}
+          </div>
+        </SectionCard>
         <SectionCard title=".gitignore & Git Commands" right={<CopyButton value={gi} />}>
-          <textarea readOnly value={gi} className={TEXTAREA_CLS} />
+          <textarea readOnly value={gi} className={TEXTAREA_CLS + " min-h-[280px]"} />
         </SectionCard>
       </div>
     );

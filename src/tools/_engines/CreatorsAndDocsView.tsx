@@ -10,7 +10,9 @@ import {
   FileDropZone,
   INPUT_CLS,
   PipeBar,
+  RANGE_CLS,
   SectionCard,
+  StatTile,
   TEXTAREA_CLS,
 } from "./ui";
 
@@ -76,107 +78,164 @@ function ResumeBuilder({ initialText }: { initialText?: string }) {
   };
 
   return (
-    <div className="space-y-4">
-      <div className="grid grid-cols-1 @md:grid-cols-2 gap-3">
-        <SectionCard title="Full Name">
-          <input value={name} onChange={(e) => setName(e.target.value)} className={INPUT_CLS} />
-        </SectionCard>
-        <SectionCard title="Headline">
-          <input value={headline} onChange={(e) => setHeadline(e.target.value)} className={INPUT_CLS} />
-        </SectionCard>
-      </div>
-      <SectionCard title="Contact Line">
-        <input value={contact} onChange={(e) => setContact(e.target.value)} className={INPUT_CLS} />
-      </SectionCard>
-      <SectionCard title="Professional Summary">
-        <textarea value={summary} onChange={(e) => setSummary(e.target.value)} className={TEXTAREA_CLS} />
-      </SectionCard>
-      <SectionCard
-        title="Experience Entries"
-        right={
-          <button
-            type="button"
-            onClick={() =>
-              setExperiences((p) => [
-                ...p,
-                {
-                  id: String(Date.now()),
-                  role: "Role Title",
-                  company: "Company",
-                  dates: "2024 – Present",
-                  bullets: "• Key achievement",
-                },
-              ])
-            }
-            className={BTN_SECONDARY}
-          >
-            + Add Role
-          </button>
-        }
-      >
-        <div className="space-y-3">
-          {experiences.map((exp, idx) => (
-            <div key={exp.id} className="rounded-xl border border-black/[0.06] dark:border-white/[0.08] p-3 space-y-2">
-              <div className="grid grid-cols-1 @md:grid-cols-2 @xl:grid-cols-3 gap-2">
-                <input
-                  value={exp.role}
+    <div className="studio-columns">
+      <SectionCard title="Candidate details & experience">
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 @md:grid-cols-2 gap-3">
+            <label className="block">
+              <span className="mb-1 block text-[11.5px] font-medium text-muted-foreground">Full Name</span>
+              <input value={name} onChange={(e) => setName(e.target.value)} className={INPUT_CLS} />
+            </label>
+            <label className="block">
+              <span className="mb-1 block text-[11.5px] font-medium text-muted-foreground">Headline</span>
+              <input value={headline} onChange={(e) => setHeadline(e.target.value)} className={INPUT_CLS} />
+            </label>
+          </div>
+          <label className="block">
+            <span className="mb-1 block text-[11.5px] font-medium text-muted-foreground">Contact Line</span>
+            <input value={contact} onChange={(e) => setContact(e.target.value)} className={INPUT_CLS} />
+          </label>
+          <label className="block">
+            <span className="mb-1 block text-[11.5px] font-medium text-muted-foreground">Professional Summary</span>
+            <textarea value={summary} onChange={(e) => setSummary(e.target.value)} className={TEXTAREA_CLS + " min-h-[96px]"} />
+          </label>
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[12px] font-semibold text-foreground">Experience Entries</span>
+              <button
+                type="button"
+                onClick={() =>
+                  setExperiences((p) => [
+                    ...p,
+                    {
+                      id: String(Date.now()),
+                      role: "Role Title",
+                      company: "Company",
+                      dates: "2024 – Present",
+                      bullets: "• Key achievement",
+                    },
+                  ])
+                }
+                className={BTN_SECONDARY}
+              >
+                + Add Role
+              </button>
+            </div>
+            {experiences.map((exp, idx) => (
+              <div key={exp.id} className="rounded-xl border border-black/[0.06] dark:border-white/[0.08] p-3 space-y-2">
+                <div className="grid grid-cols-1 @md:grid-cols-3 gap-2">
+                  <input
+                    value={exp.role}
+                    onChange={(e) =>
+                      setExperiences((p) => p.map((x, i) => (i === idx ? { ...x, role: e.target.value } : x)))
+                    }
+                    className={INPUT_CLS}
+                    placeholder="Role"
+                  />
+                  <input
+                    value={exp.company}
+                    onChange={(e) =>
+                      setExperiences((p) => p.map((x, i) => (i === idx ? { ...x, company: e.target.value } : x)))
+                    }
+                    className={INPUT_CLS}
+                    placeholder="Company"
+                  />
+                  <input
+                    value={exp.dates}
+                    onChange={(e) =>
+                      setExperiences((p) => p.map((x, i) => (i === idx ? { ...x, dates: e.target.value } : x)))
+                    }
+                    className={INPUT_CLS}
+                    placeholder="Dates"
+                  />
+                </div>
+                <textarea
+                  value={exp.bullets}
                   onChange={(e) =>
-                    setExperiences((p) => p.map((x, i) => (i === idx ? { ...x, role: e.target.value } : x)))
+                    setExperiences((p) => p.map((x, i) => (i === idx ? { ...x, bullets: e.target.value } : x)))
                   }
-                  className={INPUT_CLS}
-                  placeholder="Role"
-                />
-                <input
-                  value={exp.company}
-                  onChange={(e) =>
-                    setExperiences((p) => p.map((x, i) => (i === idx ? { ...x, company: e.target.value } : x)))
-                  }
-                  className={INPUT_CLS}
-                  placeholder="Company"
-                />
-                <input
-                  value={exp.dates}
-                  onChange={(e) =>
-                    setExperiences((p) => p.map((x, i) => (i === idx ? { ...x, dates: e.target.value } : x)))
-                  }
-                  className={INPUT_CLS}
-                  placeholder="Dates"
+                  className={TEXTAREA_CLS + " min-h-[72px]"}
                 />
               </div>
-              <textarea
-                value={exp.bullets}
-                onChange={(e) =>
-                  setExperiences((p) => p.map((x, i) => (i === idx ? { ...x, bullets: e.target.value } : x)))
-                }
-                className={TEXTAREA_CLS + " min-h-[72px]"}
-              />
-            </div>
-          ))}
+            ))}
+          </div>
+          <div className="grid grid-cols-1 @md:grid-cols-2 gap-3">
+            <label className="block">
+              <span className="mb-1 block text-[11.5px] font-medium text-muted-foreground">Skills</span>
+              <input value={skills} onChange={(e) => setSkills(e.target.value)} className={INPUT_CLS} />
+            </label>
+            <label className="block">
+              <span className="mb-1 block text-[11.5px] font-medium text-muted-foreground">Education</span>
+              <input value={education} onChange={(e) => setEducation(e.target.value)} className={INPUT_CLS} />
+            </label>
+          </div>
         </div>
       </SectionCard>
-      <div className="grid grid-cols-1 @md:grid-cols-2 gap-3">
-        <SectionCard title="Skills">
-          <input value={skills} onChange={(e) => setSkills(e.target.value)} className={INPUT_CLS} />
-        </SectionCard>
-        <SectionCard title="Education">
-          <input value={education} onChange={(e) => setEducation(e.target.value)} className={INPUT_CLS} />
-        </SectionCard>
-      </div>
-      <div className="flex flex-wrap gap-2">
-        <DownloadButton label="Print / Save ATS PDF" onClick={printResume} />
-        <DownloadButton
-          label="Backup JSON"
-          onClick={() =>
-            downloadBlob(
-              new Blob(
-                [JSON.stringify({ name, headline, contact, summary, skills, education, experiences }, null, 2)],
-                { type: "application/json" },
-              ),
-              "resume-backup.json",
-            )
-          }
-        />
-      </div>
+
+      <SectionCard
+        title="Live ATS resume preview"
+        right={
+          <div className="flex flex-wrap gap-2">
+            <DownloadButton
+              label="Backup JSON"
+              onClick={() =>
+                downloadBlob(
+                  new Blob(
+                    [JSON.stringify({ name, headline, contact, summary, skills, education, experiences }, null, 2)],
+                    { type: "application/json" },
+                  ),
+                  "resume-backup.json",
+                )
+              }
+            />
+            <DownloadButton label="Print / Save ATS PDF" onClick={printResume} />
+          </div>
+        }
+      >
+        <div className="editor-surface bg-white text-slate-900 p-6 space-y-4">
+          <div>
+            <div className="text-[22px] font-bold tracking-tight text-slate-950">{name}</div>
+            <div className="text-[13.5px] font-medium text-slate-700">{headline}</div>
+            <div className="mt-0.5 text-[12px] text-slate-500">{contact}</div>
+          </div>
+          <div>
+            <div className="border-b border-slate-200 pb-1 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+              Summary
+            </div>
+            <p className="mt-1.5 text-[13px] leading-relaxed text-slate-700">{summary}</p>
+          </div>
+          <div>
+            <div className="border-b border-slate-200 pb-1 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+              Experience
+            </div>
+            <div className="mt-2 space-y-3">
+              {experiences.map((e) => (
+                <div key={e.id}>
+                  <div className="flex flex-wrap justify-between gap-2 text-[13px] font-semibold text-slate-900">
+                    <span>
+                      {e.role} — {e.company}
+                    </span>
+                    <span className="text-[12px] font-normal text-slate-500">{e.dates}</span>
+                  </div>
+                  <div className="mt-1 whitespace-pre-line text-[12.5px] leading-relaxed text-slate-700">{e.bullets}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+          <div>
+            <div className="border-b border-slate-200 pb-1 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+              Skills
+            </div>
+            <p className="mt-1.5 text-[12.5px] text-slate-700">{skills}</p>
+          </div>
+          <div>
+            <div className="border-b border-slate-200 pb-1 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+              Education
+            </div>
+            <p className="mt-1.5 text-[12.5px] text-slate-700">{education}</p>
+          </div>
+        </div>
+      </SectionCard>
     </div>
   );
 }
@@ -188,6 +247,7 @@ function PassportPhotoMaker({ initialFile }: { initialFile?: File }) {
   const [offsetY, setOffsetY] = useState(0);
   const [sheetUrl, setSheetUrl] = useState("");
   const [singleUrl, setSingleUrl] = useState("");
+  const activePreset = PASSPORT_PRESETS[presetKey] || PASSPORT_PRESETS.us;
 
   useEffect(() => {
     if (!file) return;
@@ -238,89 +298,118 @@ function PassportPhotoMaker({ initialFile }: { initialFile?: File }) {
   }, [file, presetKey, zoom, offsetY]);
 
   return (
-    <div className="space-y-4">
-      <FileDropZone
-        accept="image/*"
-        label={file ? file.name : "Drop portrait photo to format for Passport / Visa"}
-        onFiles={(f) => setFile(f[0])}
-      />
-      <div className="flex flex-wrap gap-1.5">
-        {Object.entries(PASSPORT_PRESETS).map(([k, v]) => (
-          <button
-            key={k}
-            type="button"
-            onClick={() => setPresetKey(k)}
-            className={presetKey === k ? BTN_PRIMARY : BTN_SECONDARY}
-          >
-            {v.label}
-          </button>
-        ))}
-      </div>
-      {file && (
-        <>
-          <div className="grid grid-cols-2 gap-3">
-            <SectionCard title={`Zoom (${zoom.toFixed(2)}×)`}>
+    <div className="studio-columns">
+      <SectionCard title="Portrait photo & format">
+        <div className="voice-input">
+          <FileDropZone
+            accept="image/*"
+            label={file ? file.name : "Drop portrait photo to format for Passport / Visa"}
+            hint="PNG, JPEG or WebP · Centered cover crop on white backdrop"
+            onFiles={(f) => setFile(f[0])}
+          />
+          <div>
+            <div className="mb-1.5 text-[12px] font-medium text-muted-foreground">Country / ID standard</div>
+            <div className="flex flex-wrap gap-1.5">
+              {Object.entries(PASSPORT_PRESETS).map(([k, v]) => (
+                <button
+                  key={k}
+                  type="button"
+                  onClick={() => setPresetKey(k)}
+                  className={presetKey === k ? BTN_PRIMARY : BTN_SECONDARY}
+                >
+                  {v.label}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="grid grid-cols-1 @md:grid-cols-2 gap-3">
+            <label className="block text-[12.5px] font-medium text-foreground">
+              Zoom ({zoom.toFixed(2)}×)
               <input
                 type="range"
                 min={1}
                 max={2.5}
                 step={0.05}
                 value={zoom}
+                disabled={!file}
                 onChange={(e) => setZoom(Number(e.target.value))}
-                className="min-w-0 w-full"
+                className={RANGE_CLS + " mt-1.5 block"}
               />
-            </SectionCard>
-            <SectionCard title={`Vertical Framing (${offsetY})`}>
+            </label>
+            <label className="block text-[12.5px] font-medium text-foreground">
+              Vertical framing ({offsetY})
               <input
                 type="range"
                 min={-80}
                 max={80}
                 value={offsetY}
+                disabled={!file}
                 onChange={(e) => setOffsetY(Number(e.target.value))}
-                className="min-w-0 w-full"
+                className={RANGE_CLS + " mt-1.5 block"}
               />
-            </SectionCard>
+            </label>
           </div>
-          {singleUrl && sheetUrl && (
-            <div className="grid grid-cols-1 @md:grid-cols-2 gap-3">
-              <SectionCard
-                title={`Single Cutout (${PASSPORT_PRESETS[presetKey].mm})`}
-                right={
-                  <DownloadButton
-                    label="PNG"
-                    onClick={() =>
-                      fetch(singleUrl)
-                        .then((r) => r.blob())
-                        .then((b) => downloadBlob(b, `passport-${presetKey}.png`))
-                    }
-                  />
+          <p className="text-xs leading-relaxed text-secondary">
+            Formats your portrait locally at {activePreset.mm} and tiles multiple copies onto a 4×6 in (1800×1200 px @ 300 DPI) printable sheet.
+          </p>
+        </div>
+      </SectionCard>
+
+      <SectionCard
+        title={singleUrl ? `Preview (${activePreset.mm}) & 4×6 Sheet` : "Cutout & 4×6 print sheet"}
+        right={
+          singleUrl && sheetUrl ? (
+            <div className="flex flex-wrap gap-2">
+              <DownloadButton
+                label="PNG"
+                onClick={() =>
+                  fetch(singleUrl)
+                    .then((r) => r.blob())
+                    .then((b) => downloadBlob(b, `passport-${presetKey}.png`))
                 }
-              >
+              />
+              <DownloadButton
+                label="Print Sheet"
+                onClick={() =>
+                  fetch(sheetUrl)
+                    .then((r) => r.blob())
+                    .then((b) => downloadBlob(b, `passport-4x6-${presetKey}.png`))
+                }
+              />
+            </div>
+          ) : null
+        }
+      >
+        {singleUrl && sheetUrl ? (
+          <div className="space-y-4">
+            <div>
+              <div className="mb-1.5 text-[12px] font-medium text-muted-foreground">Single Cutout ({activePreset.mm})</div>
+              <div className="rounded-xl border border-black/10 dark:border-white/10 bg-black/[0.02] dark:bg-white/[0.02] p-3">
                 <img
                   src={singleUrl}
                   alt="Single passport"
-                  className="mx-auto max-h-56 rounded-xl border border-black/10"
+                  className="mx-auto max-h-52 rounded-lg border border-black/10"
                 />
-              </SectionCard>
-              <SectionCard
-                title="4×6 in (300 DPI) Print Sheet"
-                right={
-                  <DownloadButton
-                    label="Print Sheet"
-                    onClick={() =>
-                      fetch(sheetUrl)
-                        .then((r) => r.blob())
-                        .then((b) => downloadBlob(b, `passport-4x6-${presetKey}.png`))
-                    }
-                  />
-                }
-              >
-                <img src={sheetUrl} alt="4x6 print sheet" className="w-full rounded-xl border border-black/10" />
-              </SectionCard>
+              </div>
             </div>
-          )}
-        </>
-      )}
+            <div>
+              <div className="mb-1.5 text-[12px] font-medium text-muted-foreground">4×6 in (300 DPI) Printable Sheet</div>
+              <img src={sheetUrl} alt="4x6 print sheet" className="w-full max-h-72 object-contain rounded-xl border border-black/10" />
+            </div>
+          </div>
+        ) : (
+          <div className="flex flex-1 flex-col justify-between gap-4">
+            <div className="grid grid-cols-1 @md:grid-cols-3 gap-2.5">
+              <StatTile label="Cutout Size" value={activePreset.mm} />
+              <StatTile label="Print Sheet" value="4×6 in" />
+              <StatTile label="Resolution" value="300 DPI" />
+            </div>
+            <div className="editor-surface flex flex-1 min-h-[220px] items-center justify-center p-6 text-center text-[13px] text-secondary">
+              Select or drop a portrait photo on the left to preview the single cutout and 4×6 print sheet.
+            </div>
+          </div>
+        )}
+      </SectionCard>
     </div>
   );
 }
@@ -337,32 +426,47 @@ function EmailSignatureBuilder() {
   const html = `<table cellpadding="0" cellspacing="0" style="font-family:Inter,Arial,sans-serif;font-size:13px;color:#111827;line-height:1.45"><tr><td style="border-left:4px solid ${accent};padding-left:14px"><div style="font-size:15px;font-weight:700">${name}</div><div style="color:#4b5563">${role} · <strong>${company}</strong></div><div style="margin-top:6px;font-size:12px"><a href="mailto:${email}" style="color:${accent};text-decoration:none">${email}</a> · ${phone}<br/><a href="${site}" style="color:${accent};text-decoration:none">${site}</a></div></td></tr></table>`;
 
   return (
-    <div className="space-y-4">
-      <div className="grid grid-cols-1 @md:grid-cols-2 @2xl:grid-cols-3 gap-3">
-        <SectionCard title="Full Name">
-          <input value={name} onChange={(e) => setName(e.target.value)} className={INPUT_CLS} />
-        </SectionCard>
-        <SectionCard title="Role">
-          <input value={role} onChange={(e) => setRole(e.target.value)} className={INPUT_CLS} />
-        </SectionCard>
-        <SectionCard title="Company">
-          <input value={company} onChange={(e) => setCompany(e.target.value)} className={INPUT_CLS} />
-        </SectionCard>
-        <SectionCard title="Email">
-          <input value={email} onChange={(e) => setEmail(e.target.value)} className={INPUT_CLS} />
-        </SectionCard>
-        <SectionCard title="Phone">
-          <input value={phone} onChange={(e) => setPhone(e.target.value)} className={INPUT_CLS} />
-        </SectionCard>
-        <SectionCard title="Accent Color">
-          <input
-            type="color"
-            value={accent}
-            onChange={(e) => setAccent(e.target.value)}
-            className="h-9 w-full rounded-lg"
-          />
-        </SectionCard>
-      </div>
+    <div className="studio-columns">
+      <SectionCard title="Signature details">
+        <div className="grid grid-cols-1 @md:grid-cols-2 gap-3">
+          <label className="block">
+            <span className="mb-1 block text-[11.5px] font-medium text-muted-foreground">Full Name</span>
+            <input value={name} onChange={(e) => setName(e.target.value)} className={INPUT_CLS} />
+          </label>
+          <label className="block">
+            <span className="mb-1 block text-[11.5px] font-medium text-muted-foreground">Role</span>
+            <input value={role} onChange={(e) => setRole(e.target.value)} className={INPUT_CLS} />
+          </label>
+          <label className="block">
+            <span className="mb-1 block text-[11.5px] font-medium text-muted-foreground">Company</span>
+            <input value={company} onChange={(e) => setCompany(e.target.value)} className={INPUT_CLS} />
+          </label>
+          <label className="block">
+            <span className="mb-1 block text-[11.5px] font-medium text-muted-foreground">Email</span>
+            <input value={email} onChange={(e) => setEmail(e.target.value)} className={INPUT_CLS} />
+          </label>
+          <label className="block">
+            <span className="mb-1 block text-[11.5px] font-medium text-muted-foreground">Phone</span>
+            <input value={phone} onChange={(e) => setPhone(e.target.value)} className={INPUT_CLS} />
+          </label>
+          <label className="block">
+            <span className="mb-1 block text-[11.5px] font-medium text-muted-foreground">Website</span>
+            <input value={site} onChange={(e) => setSite(e.target.value)} className={INPUT_CLS} />
+          </label>
+          <label className="block @md:col-span-2">
+            <span className="mb-1 block text-[11.5px] font-medium text-muted-foreground">Accent Color</span>
+            <div className="flex items-center gap-2">
+              <input
+                type="color"
+                value={accent}
+                onChange={(e) => setAccent(e.target.value)}
+                className="h-9 w-14 rounded-lg cursor-pointer"
+              />
+              <input value={accent} onChange={(e) => setAccent(e.target.value)} className={INPUT_CLS + " font-mono"} />
+            </div>
+          </label>
+        </div>
+      </SectionCard>
       <SectionCard
         title="Gmail / Outlook Rich Preview"
         right={
@@ -386,7 +490,13 @@ function EmailSignatureBuilder() {
           </div>
         }
       >
-        <div className="rounded-xl bg-white p-5" dangerouslySetInnerHTML={{ __html: html }} />
+        <div className="space-y-4">
+          <div className="rounded-xl border border-black/10 bg-white p-6" dangerouslySetInnerHTML={{ __html: html }} />
+          <div>
+            <div className="mb-1.5 text-[11.5px] font-medium text-muted-foreground">HTML Markup</div>
+            <textarea readOnly value={html} className={TEXTAREA_CLS + " min-h-[120px]"} />
+          </div>
+        </div>
       </SectionCard>
     </div>
   );
@@ -419,63 +529,69 @@ function Teleprompter({ initialText, onPipe }: { initialText?: string; onPipe: T
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <button type="button" onClick={() => setPlaying((p) => !p)} className={BTN_PRIMARY}>
-          {playing ? "Pause Scroll" : "Start Prompter"}
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            if (viewportRef.current) viewportRef.current.scrollTop = 0;
-          }}
-          className={BTN_SECONDARY}
-        >
-          Reset Top
-        </button>
-        <button type="button" onClick={() => setMirrored((m) => !m)} className={mirrored ? BTN_PRIMARY : BTN_SECONDARY}>
-          Mirror Flip
-        </button>
-        <button type="button" onClick={() => viewportRef.current?.requestFullscreen?.()} className={BTN_SECONDARY}>
-          Fullscreen
-        </button>
-      </div>
-      <div className="grid grid-cols-2 gap-3">
-        <SectionCard title={`Scroll Speed (${speed} px/s)`}>
-          <input
-            type="range"
-            min={10}
-            max={140}
-            value={speed}
-            onChange={(e) => setSpeed(Number(e.target.value))}
-            className="min-w-0 w-full"
-          />
+      <div className="studio-columns">
+        <SectionCard title="Script & playback controls">
+          <div className="flex flex-wrap items-center gap-2 mb-3">
+            <button type="button" onClick={() => setPlaying((p) => !p)} className={BTN_PRIMARY}>
+              {playing ? "Pause Scroll" : "Start Prompter"}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (viewportRef.current) viewportRef.current.scrollTop = 0;
+              }}
+              className={BTN_SECONDARY}
+            >
+              Reset Top
+            </button>
+            <button type="button" onClick={() => setMirrored((m) => !m)} className={mirrored ? BTN_PRIMARY : BTN_SECONDARY}>
+              Mirror Flip
+            </button>
+            <button type="button" onClick={() => viewportRef.current?.requestFullscreen?.()} className={BTN_SECONDARY}>
+              Fullscreen
+            </button>
+          </div>
+          <div className="grid grid-cols-1 @md:grid-cols-2 gap-3 mb-3">
+            <label className="block text-[12.5px] font-medium text-foreground">
+              Scroll Speed ({speed} px/s)
+              <input
+                type="range"
+                min={10}
+                max={140}
+                value={speed}
+                onChange={(e) => setSpeed(Number(e.target.value))}
+                className={RANGE_CLS + " mt-1.5 block"}
+              />
+            </label>
+            <label className="block text-[12.5px] font-medium text-foreground">
+              Font Size ({fontSize}px)
+              <input
+                type="range"
+                min={18}
+                max={56}
+                value={fontSize}
+                onChange={(e) => setFontSize(Number(e.target.value))}
+                className={RANGE_CLS + " mt-1.5 block"}
+              />
+            </label>
+          </div>
+          <textarea value={script} onChange={(e) => setScript(e.target.value)} className={TEXTAREA_CLS + " min-h-[240px]"} />
         </SectionCard>
-        <SectionCard title={`Font Size (${fontSize}px)`}>
-          <input
-            type="range"
-            min={18}
-            max={56}
-            value={fontSize}
-            onChange={(e) => setFontSize(Number(e.target.value))}
-            className="min-w-0 w-full"
-          />
+        <SectionCard title="Prompter stage">
+          <div
+            ref={viewportRef}
+            style={{ fontSize, transform: mirrored ? "scaleX(-1)" : undefined }}
+            className="min-h-[340px] flex-1 overflow-y-auto rounded-2xl bg-black p-6 text-white font-semibold leading-relaxed"
+          >
+            {script.split("\n").map((line, i) => (
+              <p key={i} className="mb-4">
+                {line}
+              </p>
+            ))}
+            <div className="h-32" />
+          </div>
         </SectionCard>
       </div>
-      <div
-        ref={viewportRef}
-        style={{ fontSize, transform: mirrored ? "scaleX(-1)" : undefined }}
-        className="h-56 overflow-y-auto rounded-2xl bg-black p-6 text-white font-semibold leading-relaxed"
-      >
-        {script.split("\n").map((line, i) => (
-          <p key={i} className="mb-4">
-            {line}
-          </p>
-        ))}
-        <div className="h-32" />
-      </div>
-      <SectionCard title="Edit Script">
-        <textarea value={script} onChange={(e) => setScript(e.target.value)} className={TEXTAREA_CLS} />
-      </SectionCard>
       <PipeBar
         targets={[{ id: "word-counter", label: "Word Count & Timing" }]}
         onPipe={onPipe}

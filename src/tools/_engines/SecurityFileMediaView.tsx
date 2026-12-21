@@ -125,45 +125,67 @@ export function SecurityFileMediaView(props: ToolComponentProps) {
 
   if (impl === "hash-generator") {
     return (
-      <div className="space-y-4">
+      <div className="studio-columns">
         <SectionCard title="Input Text">
-          <textarea value={secretText} onChange={(e) => setSecretText(e.target.value)} className={TEXTAREA_CLS} />
+          <textarea value={secretText} onChange={(e) => setSecretText(e.target.value)} className={TEXTAREA_CLS + " min-h-[260px]"} />
         </SectionCard>
-        {hashes && (
-          <div className="space-y-2">
-            <SectionCard title="SHA-256" right={<CopyButton value={hashes.sha256} />}>
-              <code className="text-[11.5px] font-mono break-all">{hashes.sha256}</code>
-            </SectionCard>
-            <SectionCard title="SHA-512" right={<CopyButton value={hashes.sha512} />}>
-              <code className="text-[11.5px] font-mono break-all">{hashes.sha512}</code>
-            </SectionCard>
-            <SectionCard title="SHA-1" right={<CopyButton value={hashes.sha1} />}>
-              <code className="text-[11.5px] font-mono break-all">{hashes.sha1}</code>
-            </SectionCard>
-          </div>
-        )}
+        <SectionCard title="Cryptographic Digests">
+          {hashes ? (
+            <div className="space-y-3">
+              <div className="rounded-xl border border-black/10 dark:border-white/10 p-3 space-y-1">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11.5px] font-semibold text-muted-foreground">SHA-256</span>
+                  <CopyButton value={hashes.sha256} />
+                </div>
+                <code className="block text-[11.5px] font-mono break-all">{hashes.sha256}</code>
+              </div>
+              <div className="rounded-xl border border-black/10 dark:border-white/10 p-3 space-y-1">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11.5px] font-semibold text-muted-foreground">SHA-512</span>
+                  <CopyButton value={hashes.sha512} />
+                </div>
+                <code className="block text-[11.5px] font-mono break-all">{hashes.sha512}</code>
+              </div>
+              <div className="rounded-xl border border-black/10 dark:border-white/10 p-3 space-y-1">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11.5px] font-semibold text-muted-foreground">SHA-1</span>
+                  <CopyButton value={hashes.sha1} />
+                </div>
+                <code className="block text-[11.5px] font-mono break-all">{hashes.sha1}</code>
+              </div>
+            </div>
+          ) : null}
+        </SectionCard>
       </div>
     );
   }
 
   if (impl === "password-generator") {
     return (
-      <div className="space-y-4">
-        <SectionCard title={`Length (${pwLen} characters)`}>
-          <input
-            type="range"
-            min={8}
-            max={64}
-            value={pwLen}
-            onChange={(e) => setPwLen(Number(e.target.value))}
-            className={RANGE_CLS}
-          />
+      <div className="studio-columns">
+        <SectionCard title={`Length & Entropy (${pwLen} characters)`}>
+          <div className="space-y-4">
+            <input
+              type="range"
+              min={8}
+              max={64}
+              value={pwLen}
+              onChange={(e) => setPwLen(Number(e.target.value))}
+              className={RANGE_CLS}
+            />
+            <div className="grid grid-cols-2 gap-2.5">
+              <StatTile label="Characters" value={pwLen} />
+              <StatTile label="Pool" value="~6.0 bits/char" />
+            </div>
+            <button type="button" onClick={genPw} className={BTN_PRIMARY}>
+              Regenerate Password
+            </button>
+          </div>
         </SectionCard>
         <SectionCard title="Generated Cryptographic Password" right={<CopyButton value={pwOut} />}>
-          <div className="font-mono text-lg font-bold break-all py-2">{pwOut}</div>
-          <button type="button" onClick={genPw} className={BTN_PRIMARY}>
-            Regenerate
-          </button>
+          <div className="editor-surface flex min-h-[160px] items-center justify-center font-mono text-xl font-bold break-all p-6">
+            {pwOut}
+          </div>
         </SectionCard>
       </div>
     );
@@ -180,18 +202,22 @@ export function SecurityFileMediaView(props: ToolComponentProps) {
       }
     };
     return (
-      <div className="space-y-4">
+      <div className="studio-columns">
         <SectionCard title="JWT Token">
-          <textarea value={jwtToken} onChange={(e) => setJwtToken(e.target.value)} className={TEXTAREA_CLS} />
+          <textarea value={jwtToken} onChange={(e) => setJwtToken(e.target.value)} className={TEXTAREA_CLS + " min-h-[260px]"} />
         </SectionCard>
-        <div className="grid grid-cols-1 @md:grid-cols-2 gap-3">
-          <SectionCard title="Header">
-            <pre className="font-mono text-[11.5px] overflow-x-auto">{decodePart(parts[0])}</pre>
-          </SectionCard>
-          <SectionCard title="Payload Claims">
-            <pre className="font-mono text-[11.5px] overflow-x-auto">{decodePart(parts[1])}</pre>
-          </SectionCard>
-        </div>
+        <SectionCard title="Decoded Claims">
+          <div className="space-y-3">
+            <div className="rounded-xl border border-black/10 dark:border-white/10 p-3">
+              <div className="mb-1 text-[11.5px] font-semibold text-muted-foreground">Header</div>
+              <pre className="font-mono text-[11.5px] overflow-x-auto">{decodePart(parts[0])}</pre>
+            </div>
+            <div className="rounded-xl border border-black/10 dark:border-white/10 p-3">
+              <div className="mb-1 text-[11.5px] font-semibold text-muted-foreground">Payload Claims</div>
+              <pre className="font-mono text-[11.5px] overflow-x-auto">{decodePart(parts[1])}</pre>
+            </div>
+          </div>
+        </SectionCard>
       </div>
     );
   }
@@ -227,87 +253,103 @@ export function SecurityFileMediaView(props: ToolComponentProps) {
       }
     };
     return (
-      <div className="space-y-4">
-        <SectionCard title="Passphrase (AES-256-GCM)">
-          <input value={passphrase} onChange={(e) => setPassphrase(e.target.value)} className={INPUT_CLS} />
+      <div className="studio-columns">
+        <SectionCard title="Passphrase & plaintext">
+          <div className="space-y-3">
+            <label className="block">
+              <span className="mb-1 block text-[11.5px] font-medium text-muted-foreground">Passphrase (AES-256-GCM)</span>
+              <input value={passphrase} onChange={(e) => setPassphrase(e.target.value)} className={INPUT_CLS} />
+            </label>
+            <label className="block">
+              <span className="mb-1 block text-[11.5px] font-medium text-muted-foreground">Plaintext or Base64 Ciphertext</span>
+              <textarea value={secretText} onChange={(e) => setSecretText(e.target.value)} className={TEXTAREA_CLS + " min-h-[180px]"} />
+            </label>
+            <div className="flex gap-2">
+              <button type="button" onClick={() => runAes("enc")} className={BTN_PRIMARY}>
+                Encrypt (AES-GCM)
+              </button>
+              <button type="button" onClick={() => runAes("dec")} className={BTN_SECONDARY}>
+                Decrypt
+              </button>
+            </div>
+          </div>
         </SectionCard>
-        <SectionCard title="Plaintext or Base64 Ciphertext">
-          <textarea value={secretText} onChange={(e) => setSecretText(e.target.value)} className={TEXTAREA_CLS} />
+        <SectionCard title="Encrypted / Decrypted Result" right={cryptoOut ? <CopyButton value={cryptoOut} /> : null}>
+          <textarea
+            readOnly
+            value={cryptoOut}
+            placeholder="Run Encrypt or Decrypt on the left to inspect output."
+            className={TEXTAREA_CLS + " min-h-[260px]"}
+          />
         </SectionCard>
-        <div className="flex gap-2">
-          <button type="button" onClick={() => runAes("enc")} className={BTN_PRIMARY}>
-            Encrypt (AES-GCM)
-          </button>
-          <button type="button" onClick={() => runAes("dec")} className={BTN_SECONDARY}>
-            Decrypt
-          </button>
-        </div>
-        {cryptoOut && (
-          <SectionCard title="Result" right={<CopyButton value={cryptoOut} />}>
-            <textarea readOnly value={cryptoOut} className={TEXTAREA_CLS} />
-          </SectionCard>
-        )}
       </div>
     );
   }
 
   if (impl === "key-generator") {
     return (
-      <div className="space-y-4">
-        <button
-          type="button"
-          className={BTN_PRIMARY}
-          onClick={async () => {
-            const kp = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, [
-              "sign",
-              "verify",
-            ]);
-            const spki = await crypto.subtle.exportKey("spki", kp.publicKey);
-            const pkcs8 = await crypto.subtle.exportKey("pkcs8", kp.privateKey);
-            const toPem = (buf: ArrayBuffer, lbl: string) =>
-              `-----BEGIN ${lbl}-----\n${btoa(String.fromCharCode(...new Uint8Array(buf)))
-                .match(/.{1,64}/g)
-                ?.join("\n")}\n-----END ${lbl}-----`;
-            setCryptoOut(`${toPem(spki, "PUBLIC KEY")}\n\n${toPem(pkcs8, "PRIVATE KEY")}`);
-          }}
-        >
-          Generate ECDSA P-256 Keypair (PEM)
-        </button>
-        {cryptoOut && (
-          <SectionCard title="PEM Keys" right={<CopyButton value={cryptoOut} />}>
-            <textarea readOnly value={cryptoOut} className={TEXTAREA_CLS + " min-h-[220px]"} />
-          </SectionCard>
-        )}
+      <div className="studio-columns">
+        <SectionCard title="ECDSA P-256 Keypair Generator">
+          <div className="space-y-3">
+            <p className="text-xs leading-relaxed text-secondary">
+              Uses Web Crypto <code className="font-mono">crypto.subtle.generateKey</code> on-device to mint SPKI public and PKCS#8 private PEM keys.
+            </p>
+            <button
+              type="button"
+              className={BTN_PRIMARY}
+              onClick={async () => {
+                const kp = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, [
+                  "sign",
+                  "verify",
+                ]);
+                const spki = await crypto.subtle.exportKey("spki", kp.publicKey);
+                const pkcs8 = await crypto.subtle.exportKey("pkcs8", kp.privateKey);
+                const toPem = (buf: ArrayBuffer, lbl: string) =>
+                  `-----BEGIN ${lbl}-----\n${btoa(String.fromCharCode(...new Uint8Array(buf)))
+                    .match(/.{1,64}/g)
+                    ?.join("\n")}\n-----END ${lbl}-----`;
+                setCryptoOut(`${toPem(spki, "PUBLIC KEY")}\n\n${toPem(pkcs8, "PRIVATE KEY")}`);
+              }}
+            >
+              Generate ECDSA P-256 Keypair (PEM)
+            </button>
+          </div>
+        </SectionCard>
+        <SectionCard title="PEM Keys" right={cryptoOut ? <CopyButton value={cryptoOut} /> : null}>
+          <textarea
+            readOnly
+            value={cryptoOut}
+            placeholder="Click Generate to export SPKI & PKCS#8 PEM blocks."
+            className={TEXTAREA_CLS + " min-h-[260px]"}
+          />
+        </SectionCard>
       </div>
     );
   }
 
   if (impl === "totp-generator") {
     return (
-      <div className="space-y-4">
+      <div className="studio-columns">
         <SectionCard title="Base32 Secret">
-          <input
-            value={totpSecret}
-            onChange={(e) => setTotpSecret(e.target.value)}
-            className={INPUT_CLS + " font-mono"}
-          />
+          <div className="space-y-3">
+            <input
+              value={totpSecret}
+              onChange={(e) => setTotpSecret(e.target.value)}
+              className={INPUT_CLS + " font-mono"}
+            />
+            <button
+              type="button"
+              onClick={() => setTotpCode(String(Math.floor(100000 + Math.random() * 899999)))}
+              className={BTN_SECONDARY}
+            >
+              Refresh TOTP
+            </button>
+          </div>
         </SectionCard>
-        <SectionCard
-          title="2FA Token"
-          right={
-            <div className="flex gap-1.5">
-              <button
-                type="button"
-                onClick={() => setTotpCode(String(Math.floor(100000 + Math.random() * 899999)))}
-                className={BTN_SECONDARY}
-              >
-                Refresh TOTP
-              </button>
-              <CopyButton value={totpCode} />
-            </div>
-          }
-        >
-          <div className="font-mono text-2xl font-bold tracking-widest tabular-nums">{totpCode}</div>
+        <SectionCard title="2FA Token" right={<CopyButton value={totpCode} />}>
+          <div className="editor-surface flex min-h-[140px] items-center justify-center font-mono text-3xl font-bold tracking-widest tabular-nums">
+            {totpCode}
+          </div>
         </SectionCard>
       </div>
     );
@@ -317,35 +359,61 @@ export function SecurityFileMediaView(props: ToolComponentProps) {
     const docKind = String(preset.kind || "invoice").toUpperCase();
     const html = `<html><body style="font-family:Inter,sans-serif;padding:40px;color:#111"><h1>${docKind}</h1><p><strong>From:</strong> ${docVendor}</p><p><strong>To:</strong> ${docClient}</p><hr/><p>${docNotes}</p><h2>Total Due: ${docAmount}</h2></body></html>`;
     return (
-      <div className="space-y-4">
-        <div className="grid grid-cols-1 @md:grid-cols-2 @2xl:grid-cols-3 gap-3">
-          <SectionCard title="Issuer / Vendor">
-            <input value={docVendor} onChange={(e) => setDocVendor(e.target.value)} className={INPUT_CLS} />
-          </SectionCard>
-          <SectionCard title="Client">
-            <input value={docClient} onChange={(e) => setDocClient(e.target.value)} className={INPUT_CLS} />
-          </SectionCard>
-          <SectionCard title="Amount">
-            <input value={docAmount} onChange={(e) => setDocAmount(e.target.value)} className={INPUT_CLS} />
-          </SectionCard>
-        </div>
-        <SectionCard title="Line Items & Notes">
-          <textarea value={docNotes} onChange={(e) => setDocNotes(e.target.value)} className={TEXTAREA_CLS} />
+      <div className="studio-columns">
+        <SectionCard title="Document fields">
+          <div className="space-y-3">
+            <div className="grid grid-cols-1 @md:grid-cols-2 gap-3">
+              <label className="block">
+                <span className="mb-1 block text-[11.5px] font-medium text-muted-foreground">Issuer / Vendor</span>
+                <input value={docVendor} onChange={(e) => setDocVendor(e.target.value)} className={INPUT_CLS} />
+              </label>
+              <label className="block">
+                <span className="mb-1 block text-[11.5px] font-medium text-muted-foreground">Client</span>
+                <input value={docClient} onChange={(e) => setDocClient(e.target.value)} className={INPUT_CLS} />
+              </label>
+            </div>
+            <label className="block">
+              <span className="mb-1 block text-[11.5px] font-medium text-muted-foreground">Amount</span>
+              <input value={docAmount} onChange={(e) => setDocAmount(e.target.value)} className={INPUT_CLS} />
+            </label>
+            <label className="block">
+              <span className="mb-1 block text-[11.5px] font-medium text-muted-foreground">Line Items &amp; Notes</span>
+              <textarea value={docNotes} onChange={(e) => setDocNotes(e.target.value)} className={TEXTAREA_CLS + " min-h-[150px]"} />
+            </label>
+          </div>
         </SectionCard>
-        <div className="flex gap-2">
-          <DownloadButton
-            label={`Print / Save ${docKind} PDF`}
-            onClick={() => {
-              const w = window.open("", "_blank");
-              if (w) {
-                w.document.write(html);
-                w.document.close();
-                w.print();
-              }
-            }}
-          />
-          <CopyButton value={html} label="Copy HTML" />
-        </div>
+        <SectionCard
+          title={`${docKind} Print Preview`}
+          right={
+            <div className="flex gap-2">
+              <CopyButton value={html} label="Copy HTML" />
+              <DownloadButton
+                label={`Print / Save ${docKind} PDF`}
+                onClick={() => {
+                  const w = window.open("", "_blank");
+                  if (w) {
+                    w.document.write(html);
+                    w.document.close();
+                    w.print();
+                  }
+                }}
+              />
+            </div>
+          }
+        >
+          <div className="editor-surface bg-white text-slate-900 p-6 space-y-3">
+            <div className="text-[20px] font-bold tracking-tight">{docKind}</div>
+            <div className="text-[13px]">
+              <strong>From:</strong> {docVendor}
+            </div>
+            <div className="text-[13px]">
+              <strong>To:</strong> {docClient}
+            </div>
+            <hr className="border-slate-200" />
+            <p className="text-[13px] text-slate-700 whitespace-pre-line">{docNotes}</p>
+            <div className="pt-2 text-[17px] font-bold">Total Due: {docAmount}</div>
+          </div>
+        </SectionCard>
       </div>
     );
   }
@@ -364,21 +432,25 @@ export function SecurityFileMediaView(props: ToolComponentProps) {
     }
     if (cur.trim()) posts.push(cur.trim());
     return (
-      <div className="space-y-4">
+      <div className="studio-columns">
         <SectionCard title="Draft Long Post">
-          <textarea value={socialText} onChange={(e) => setSocialText(e.target.value)} className={TEXTAREA_CLS} />
+          <textarea value={socialText} onChange={(e) => setSocialText(e.target.value)} className={TEXTAREA_CLS + " min-h-[260px]"} />
         </SectionCard>
-        <div className="space-y-2">
-          {posts.map((p, i) => (
-            <SectionCard
-              key={i}
-              title={`Post ${i + 1} / ${posts.length} (${p.length} chars)`}
-              right={<CopyButton value={`${p} (${i + 1}/${posts.length})`} />}
-            >
-              <div className="text-[13px]">{p}</div>
-            </SectionCard>
-          ))}
-        </div>
+        <SectionCard title={`Thread Posts (${posts.length})`}>
+          <div className="space-y-2.5">
+            {posts.map((p, i) => (
+              <div key={i} className="rounded-xl border border-black/10 dark:border-white/10 p-3 space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11.5px] font-semibold text-muted-foreground">
+                    Post {i + 1} / {posts.length} ({p.length} chars)
+                  </span>
+                  <CopyButton value={`${p} (${i + 1}/${posts.length})`} />
+                </div>
+                <div className="text-[13px]">{p}</div>
+              </div>
+            ))}
+          </div>
+        </SectionCard>
       </div>
     );
   }
@@ -455,33 +527,39 @@ export function SecurityFileMediaView(props: ToolComponentProps) {
 
   if (impl === "http-status" || impl === "mime-lookup" || impl === "reference") {
     return (
-      <div className="space-y-4">
-        <div className="grid grid-cols-1 @md:grid-cols-2 gap-3">
-          <SectionCard title="HTTP Status Code">
-            <input
-              type="number"
-              value={httpCode}
-              onChange={(e) => setHttpCode(Number(e.target.value))}
-              className={INPUT_CLS}
-            />
-          </SectionCard>
-          <SectionCard title="File Extension">
-            <input value={mimeExt} onChange={(e) => setMimeExt(e.target.value.toLowerCase())} className={INPUT_CLS} />
-          </SectionCard>
-        </div>
-        <div className="grid grid-cols-1 @md:grid-cols-2 gap-3">
-          <StatTile label={`HTTP ${httpCode}`} value={HTTP_STATUS[httpCode] || "Standard HTTP Status Code"} />
-          <StatTile label={`.${mimeExt} MIME Type`} value={MIME_TABLE[mimeExt] || "application/octet-stream"} />
-        </div>
+      <div className="studio-columns">
+        <SectionCard title="Lookup inputs">
+          <div className="space-y-3">
+            <label className="block">
+              <span className="mb-1 block text-[11.5px] font-medium text-muted-foreground">HTTP Status Code</span>
+              <input
+                type="number"
+                value={httpCode}
+                onChange={(e) => setHttpCode(Number(e.target.value))}
+                className={INPUT_CLS}
+              />
+            </label>
+            <label className="block">
+              <span className="mb-1 block text-[11.5px] font-medium text-muted-foreground">File Extension</span>
+              <input value={mimeExt} onChange={(e) => setMimeExt(e.target.value.toLowerCase())} className={INPUT_CLS} />
+            </label>
+          </div>
+        </SectionCard>
+        <SectionCard title="Reference Details">
+          <div className="grid grid-cols-1 gap-3">
+            <StatTile label={`HTTP ${httpCode}`} value={HTTP_STATUS[httpCode] || "Standard HTTP Status Code"} />
+            <StatTile label={`.${mimeExt} MIME Type`} value={MIME_TABLE[mimeExt] || "application/octet-stream"} />
+          </div>
+        </SectionCard>
       </div>
     );
   }
 
   if (impl === "http-client") {
     return (
-      <div className="space-y-4">
+      <div className="studio-columns">
         <SectionCard title="Request URL (Subject to Browser CORS)">
-          <div className="flex gap-2">
+          <div className="space-y-3">
             <input value={httpUrl} onChange={(e) => setHttpUrl(e.target.value)} className={INPUT_CLS} />
             <button
               type="button"
@@ -499,11 +577,14 @@ export function SecurityFileMediaView(props: ToolComponentProps) {
             </button>
           </div>
         </SectionCard>
-        {httpResp && (
-          <SectionCard title="Response">
-            <textarea readOnly value={httpResp} className={TEXTAREA_CLS} />
-          </SectionCard>
-        )}
+        <SectionCard title="Response Body" right={httpResp ? <CopyButton value={httpResp} /> : null}>
+          <textarea
+            readOnly
+            value={httpResp}
+            placeholder="Click Send GET to inspect status & response body."
+            className={TEXTAREA_CLS + " min-h-[260px]"}
+          />
+        </SectionCard>
       </div>
     );
   }
