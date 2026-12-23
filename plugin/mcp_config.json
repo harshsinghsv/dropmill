@@ -1,8 +1,8 @@
 {
   "mcpServers": {
     "dropmill": {
-      "command": "node",
-      "args": ["d:/fkjellykit/mcp/server.mjs"]
+      "command": "npx",
+      "args": ["-y", "https://dropmill.cv/dropmill-mcp.tgz"]
     }
   }
 }

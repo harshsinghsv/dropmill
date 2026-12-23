@@ -2,10 +2,20 @@ import { resolve } from "node:path";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
+import { packServer } from "./mcp/pack.mjs";
 
 export default defineConfig({
   server: { port: 5173, strictPort: false },
-  plugins: [tailwindcss(), react()],
+  plugins: [
+    tailwindcss(),
+    react(),
+    {
+      name: "dropmill-mcp-download",
+      generateBundle() {
+        this.emitFile({ type: "asset", fileName: "dropmill-mcp.tgz", source: packServer() });
+      },
+    },
+  ],
   resolve: {
     alias: [{ find: "@", replacement: resolve(import.meta.dirname, "src") }],
   },

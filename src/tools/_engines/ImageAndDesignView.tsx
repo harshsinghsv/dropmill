@@ -90,7 +90,7 @@ export function ImageAndDesignView(props: ToolComponentProps) {
   const [busy, setBusy] = useState(false);
 
   // QR / Barcode
-  const [qrText, setQrText] = useState(initialData?.text || "https://dropmill.local");
+  const [qrText, setQrText] = useState(initialData?.text || "https://dropmill.cv");
   const [qrDataUrl, setQrDataUrl] = useState("");
 
   // Color & CSS & Gradient

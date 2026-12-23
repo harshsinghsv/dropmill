@@ -184,7 +184,7 @@ function JsonToSchemaView({ initialText }: { initialText?: string }) {
   const [jsonStr, setJsonStr] = useState(
     initialText ||
       JSON.stringify(
-        { id: 101, email: "ada@dropmill.local", active: true, score: 98.5, tags: ["local", "offline"] },
+        { id: 101, email: "ada@example.com", active: true, score: 98.5, tags: ["local", "offline"] },
         null,
         2,
       ),
@@ -232,8 +232,8 @@ function JsonToSchemaView({ initialText }: { initialText?: string }) {
 function OgSeoGenerator() {
   const [title, setTitle] = useState("Dropmill — 567 Local-First Browser Tools");
   const [desc, setDesc] = useState("Process images, PDFs, diagrams, OCR, and data locally with zero uploads.");
-  const [url, setUrl] = useState("https://dropmill.local/");
-  const [img, setImg] = useState("https://dropmill.local/og-cover.png");
+  const [url, setUrl] = useState("https://dropmill.cv/");
+  const [img, setImg] = useState("https://dropmill.cv/og-cover.png");
   const [tab, setTab] = useState<"meta" | "robots" | "sitemap">("meta");
 
   const metaTags = `<title>${title}</title>\n<meta name="description" content="${desc}" />\n<meta property="og:type" content="website" />\n<meta property="og:url" content="${url}" />\n<meta property="og:title" content="${title}" />\n<meta property="og:description" content="${desc}" />\n<meta property="og:image" content="${img}" />\n<meta name="twitter:card" content="summary_large_image" />\n<meta name="twitter:title" content="${title}" />\n<meta name="twitter:description" content="${desc}" />`;

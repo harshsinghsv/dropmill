@@ -2,7 +2,7 @@
   "name": "dropmill",
   "displayName": "Dropmill",
   "version": "1.0.0",
-  "description": "567 deterministic local utilities exposed to AI agents via a 3-tool MCP router (search, run, pipe) — eliminate boilerplate script generation and save tokens.",
+  "description": "Run 171 local image, PDF, data, encoding and file tools from your AI assistant, and find the rest of Dropmill's 567 tools, through a 3-tool MCP router (search, run, pipe).",
   "logo": "assets/dropmill-logo.png",
   "suggestedPrompts": [
     "Merge these local PDFs, add page numbers, and watermark CONFIDENTIAL using Dropmill",

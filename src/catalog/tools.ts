@@ -105,7 +105,7 @@ export function preloadToolModule(category: string, id: string, impl?: string) {
   if (loader) void loader();
   const engineId = impl ?? TOOL_BY_ID.get(id)?.impl;
   if (engineId) {
-    void import("../tools/_engines/resolveEngine").then((m) => m.preloadEngine(engineId));
+    void import("../tools/_engines/resolveEngine").then((m) => m.preloadEngine(engineId, id));
   }
 }
 

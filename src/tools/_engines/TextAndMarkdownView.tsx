@@ -27,6 +27,30 @@ function simpleMarkdownToHtml(md: string) {
   });
 }
 
+const withoutCode = (text: string) => text.replace(/^ {0,3}(```|~~~)[\s\S]*?^ {0,3}\1.*$/gm, "");
+/** Anchors follow GitHub: punctuation goes, each space becomes a dash, and repeats get -1, -2. */
+function markdownToc(text: string) {
+  const seen = new Map<string, number>();
+  const found = [...withoutCode(text).matchAll(/^(#{1,6})[ \t]+(.+?)[ \t#]*$/gm)];
+  const top = Math.min(...found.map((m) => m[1].length));
+  return found
+    .map(([, hash, raw]) => {
+      const name = raw.replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/[*`]|(?<!\w)_|_(?!\w)/g, "");
+      const slug = name.toLowerCase().replace(/[^\p{L}\p{M}\p{N}_ -]/gu, "").replace(/ /g, "-");
+      const n = seen.get(slug) ?? 0;
+      seen.set(slug, n + 1);
+      return `${"  ".repeat(hash.length - top)}- [${name}](#${slug}${n ? "-" + n : ""})`;
+    })
+    .join("\n");
+}
+function markdownLinks(text: string) {
+  const body = withoutCode(text);
+  const inline = [...body.matchAll(/(!?)\[([^\]]*)\]\(<?((?:[^\s()<>]|\([^\s()]*\))+)>?(?:\s+["'(][^)]*)?\)/g)].map((m) => `${m[1] ? "Image" : "Link"}\t${m[3]}\t${m[2]}`);
+  const refs = [...body.matchAll(/^ {0,3}\[([^\]]+)\]:\s*<?(\S+?)>?(?:\s|$)/gm)].map((m) => `Reference\t${m[2]}\t${m[1]}`);
+  const bare = [...body.matchAll(/(?<![(<"\w]|\]:\s?)https?:\/\/[^\s<>)]+|<(https?:\/\/[^>\s]+)>/g)].map((m) => `Link\t${m[1] ?? m[0]}\t`);
+  return [...inline, ...refs, ...bare].join("\n");
+}
+
 export function TextAndMarkdownView({ meta, initialData, onPipe }: ToolComponentProps) {
   const impl = meta.impl;
   const preset = (meta.preset ?? {}) as Record<string, string | number | boolean>;
@@ -40,7 +64,7 @@ export function TextAndMarkdownView({ meta, initialData, onPipe }: ToolComponent
           ? "f(x) = \\int_{-\\infty}^{\\infty} \\hat{f}(\\xi)\\,e^{2 \\pi i \\xi x}\\,d\\xi"
           : impl === "markdown-editor" || impl === "markdown-tools"
             ? "# Dropmill Document\n\nLocal-first **markdown studio** with *live preview* and `code` support.\n\n- Zero server uploads\n- Runs offline via PWA"
-            : "Dropmill Local-First Toolbox\nBuilt with Panora Design Tokens\njohn.doe@example.com\nhttps://dropmill.local/tools"),
+            : "Dropmill Local-First Toolbox\nBuilt with Panora Design Tokens\njohn.doe@example.com\nhttps://dropmill.cv/tools"),
   );
   const fileError = useTextFile(initialData?.files?.[0], setText);
   const [caseMode, setCaseMode] = useState(String(preset.mode || "camel"));
@@ -166,14 +190,8 @@ export function TextAndMarkdownView({ meta, initialData, onPipe }: ToolComponent
   else if (meta.id === "markdown-to-html") output = simpleMarkdownToHtml(text);
   else if (meta.id === "markdown-formatter") output = toMarkdown.turndown(simpleMarkdownToHtml(text));
   else if (meta.id === "markdown-link-extractor")
-    output = [...text.matchAll(/\[([^\]]+)\]\(([^)]+)\)/g)].map((m) => m[2]).join("\n");
-  else if (meta.id === "markdown-toc")
-    output = [...text.matchAll(/^(#{1,6}) +(.+)$/gm)]
-      .map(
-        ([, hash, name]) =>
-          "  ".repeat(hash.length - 1) + "- [" + name + "](#" + name.toLowerCase().replace(/\s+/g, "-") + ")",
-      )
-      .join("\n");
+    output = markdownLinks(text);
+  else if (meta.id === "markdown-toc") output = markdownToc(text);
   const ext =
     fromHtml || meta.id === "markdown-formatter" || meta.id === "markdown-toc"
       ? "md"

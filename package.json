@@ -9,12 +9,15 @@
     "build": "vite build",
     "preview": "vite preview",
     "mcp": "node mcp/server.mjs",
+    "test:mcp": "node --test tests/mcp.test.mjs",
+    "test:web": "node --test tests/web.test.mjs",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@ant-design/cssinjs": "2.1.2",
     "@fluentui/react-icons": "2.0.341",
     "@huggingface/transformers": "^3.8.1",
+    "@neslinesli93/qpdf-wasm": "^0.3.1",
     "@number-flow/react": "^0.5.10",
     "@tesseract.js-data/eng": "^1.0.0",
     "@types/js-yaml": "^4.0.9",
@@ -44,6 +47,7 @@
     "react": "19.2.8",
     "react-dom": "19.2.8",
     "recharts": "3.10.1",
+    "sharp": "^0.34.5",
     "tailwind-merge": "3.6.0",
     "tesseract.js": "^7.0.0",
     "turndown": "^7.2.5"

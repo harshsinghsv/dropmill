@@ -13,7 +13,7 @@ export function FormulaAndCalcView({ meta, initialData }: ToolComponentProps) {
   const impl = meta.impl;
   const preset = (meta.preset ?? {}) as Record<string, string>;
 
-  // 1) Formula Calculator (all 40 Jellykit presets)
+  // 1) Formula Calculator (all 40 Dropmill presets)
   const formulaKey = preset.formula || meta.id;
   const formulaDef = FORMULAS[formulaKey] || FORMULAS[meta.id] || FORMULAS["simple-interest"];
   const [fValues, setFValues] = useState<Record<string, number>>(() => {

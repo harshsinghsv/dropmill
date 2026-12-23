@@ -1,5 +1,17 @@
 import { lazy } from "react";
 import type { ToolComponentProps } from "@/engines/types";
+import { LOADERS, SCREENS } from "./FormTools";
+import { formGroup } from "./forms/routes.ts";
+
+const loadLiveTools = () => import("./LiveTools").then((m) => ({ default: m.LiveTools }));
+const LiveTools = lazy(loadLiveTools);
+const LIVE_IMPLS = new Set(["timer", "code-playground", "image-redact"]);
+const loadPdfDesk = () => import("./PdfDesk").then((m) => ({ default: m.PdfDesk }));
+const loadPdfEditor = () => import("./PdfEditor").then((m) => ({ default: m.PdfEditor }));
+const PdfDesk = lazy(loadPdfDesk);
+const PdfEditor = lazy(loadPdfEditor);
+const PDF_DESK_IMPLS = new Set(["pdf-viewer", "pdf-present"]);
+const isPdfEditor = (id: string) => id === "pdf-editor" || id === "pdf-annotate";
 const loadCreatorsAndDocs = () => import("./CreatorsAndDocsView").then((m) => ({ default: m.CreatorsAndDocsView }));
 const loadDevAndData = () => import("./DevAndDataView").then((m) => ({ default: m.DevAndDataView }));
 const loadDevGrowthAndHardware = () =>
@@ -145,15 +157,12 @@ const PDF_PRO_IMPLS = new Set([
   "office-to-pdf",
   "pdf-compare",
   "pdf-compress",
-  "pdf-editor",
   "pdf-flatten",
   "pdf-images",
   "pdf-inspector",
   "pdf-layout",
   "pdf-merge",
   "pdf-page-numbers",
-  "pdf-password",
-  "pdf-present",
   "pdf-redact",
   "pdf-split",
   "pdf-stamp",
@@ -162,7 +171,6 @@ const PDF_PRO_IMPLS = new Set([
   "pdf-text-stats",
   "pdf-to-images",
   "pdf-to-text",
-  "pdf-viewer",
   "pdf-watermark",
   "text-to-pdf",
 ]);
@@ -194,8 +202,15 @@ const DEV_GROWTH_HARDWARE_IMPLS = new Set([
   "tailwind-palette-generator",
 ]);
 
-export function preloadEngine(impl: string) {
-  if (CREATORS_DOCS_IMPLS.has(impl)) void loadCreatorsAndDocs();
+export function preloadEngine(impl: string, id: string) {
+  const group = formGroup({ id, impl });
+  if (group) {
+    void import("./ToolForm");
+    void LOADERS[group]();
+  } else if (LIVE_IMPLS.has(impl)) void loadLiveTools();
+  else if (PDF_DESK_IMPLS.has(impl)) void loadPdfDesk();
+  else if (isPdfEditor(id)) void loadPdfEditor();
+  else if (CREATORS_DOCS_IMPLS.has(impl)) void loadCreatorsAndDocs();
   else if (DEV_GROWTH_HARDWARE_IMPLS.has(impl)) void loadDevGrowthAndHardware();
   else if (NEW_FEATURES_IMPLS.has(impl)) void loadNewFeatures();
   else if (FORMULA_CALC_IMPLS.has(impl)) void loadFormulaAndCalc();
@@ -208,7 +223,14 @@ export function preloadEngine(impl: string) {
 
 export function ToolEngineRenderer(props: ToolComponentProps) {
   const { impl } = props.meta;
-
+  const group = formGroup(props.meta);
+  if (group) {
+    const Screen = SCREENS[group];
+    return <Screen {...props} />;
+  }
+  if (LIVE_IMPLS.has(impl)) return <LiveTools {...props} />;
+  if (PDF_DESK_IMPLS.has(impl)) return <PdfDesk key={props.meta.id} {...props} />;
+  if (isPdfEditor(props.meta.id)) return <PdfEditor key={props.meta.id} {...props} />;
   if (CREATORS_DOCS_IMPLS.has(impl)) return <CreatorsAndDocsView {...props} />;
   if (DEV_GROWTH_HARDWARE_IMPLS.has(impl)) return <DevGrowthAndHardwareView {...props} />;
   if (NEW_FEATURES_IMPLS.has(impl)) return <NewFeaturesView {...props} />;

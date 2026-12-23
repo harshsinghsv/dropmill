@@ -418,9 +418,9 @@ function EmailSignatureBuilder() {
   const [name, setName] = useState("Jordan Lee");
   const [role, setRole] = useState("Head of Product Design");
   const [company, setCompany] = useState("Dropmill Studio");
-  const [email, setEmail] = useState("jordan@dropmill.local");
+  const [email, setEmail] = useState("jordan@example.com");
   const [phone, setPhone] = useState("+1 (415) 555-0194");
-  const [site, setSite] = useState("https://dropmill.local");
+  const [site, setSite] = useState("https://dropmill.cv");
   const [accent, setAccent] = useState("#0A84FF");
 
   const html = `<table cellpadding="0" cellspacing="0" style="font-family:Inter,Arial,sans-serif;font-size:13px;color:#111827;line-height:1.45"><tr><td style="border-left:4px solid ${accent};padding-left:14px"><div style="font-size:15px;font-weight:700">${name}</div><div style="color:#4b5563">${role} · <strong>${company}</strong></div><div style="margin-top:6px;font-size:12px"><a href="mailto:${email}" style="color:${accent};text-decoration:none">${email}</a> · ${phone}<br/><a href="${site}" style="color:${accent};text-decoration:none">${site}</a></div></td></tr></table>`;

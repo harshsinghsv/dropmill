@@ -1,392 +1,282 @@
+// File, PDF and crypto tools, plus the dispatcher the MCP server calls.
+// Every tool id has its own handler. A tool without one is reported as "not run", never approximated.
 import crypto from "node:crypto";
 import fs from "node:fs";
+import { createRequire } from "node:module";
+import os from "node:os";
 import path from "node:path";
-import { degrees, PDFDocument, rgb, StandardFonts } from "pdf-lib";
 import { unzipSync, zipSync } from "fflate";
-import * as yaml from "js-yaml";
 import QRCode from "qrcode";
+import { IMAGE_TOOLS } from "./image-engines.mjs";
+import { PDF_TOOLS } from "./pdf-engines.mjs";
+import { securityTools } from "./pdf-security.mjs";
+import { RANDOM_TOOLS } from "./random-engines.mjs";
+import { TEXT_TOOLS, wantsDecode } from "./text-engines.mjs";
 
-function resolveSafe(p) {
-  return path.resolve(p);
+const PDF = "application/pdf";
+const text = (value, summary) => ({ text: value, summary });
+const json = (value, summary) => text(JSON.stringify(value, null, 2), summary);
+const binary = (bytes, mime, summary) => ({ bytes: Buffer.from(bytes), mime, summary });
+const fail = (message) => {
+  throw new Error(message);
+};
+
+function read(file) {
+  const abs = path.resolve(file);
+  if (!fs.existsSync(abs)) fail(`File not found: ${abs}`);
+  if (!fs.statSync(abs).isFile()) fail(`Not a file: ${abs}`);
+  return fs.readFileSync(abs);
+}
+function filesOf(args, min = 1) {
+  const list = Array.isArray(args.input_files) && args.input_files.length ? args.input_files : args.input_file ? [args.input_file] : [];
+  return list.length >= min ? list : fail(min > 1 ? `Provide at least ${min} paths in input_files.` : "Provide input_file.");
+}
+function textOf(args) {
+  if (typeof args.input_text === "string") return args.input_text;
+  if (!args.input_file) return "";
+  const bytes = read(args.input_file);
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    return fail(`${path.basename(args.input_file)} is not a UTF-8 text file.`);
+  }
 }
 
-function readTextOrFile(args) {
-  if (typeof args.input_text === "string" && args.input_text.length > 0) return args.input_text;
-  if (typeof args.input_file === "string" && args.input_file.length > 0) {
-    return fs.readFileSync(resolveSafe(args.input_file), "utf8");
+// ---------- Files ----------
+const SIGNATURES = [
+  ["89504e470d0a1a0a", 0, "PNG image", "image/png"],
+  ["ffd8ff", 0, "JPEG image", "image/jpeg"],
+  ["47494638", 0, "GIF image", "image/gif"],
+  ["57454250", 8, "WebP image", "image/webp"],
+  ["57415645", 8, "WAV audio", "audio/wav"],
+  ["424d", 0, "BMP image", "image/bmp"],
+  ["255044462d", 0, "PDF document", PDF],
+  ["504b0304", 0, "ZIP archive (also DOCX, XLSX, PPTX, JAR, APK)", "application/zip"],
+  ["504b0506", 0, "Empty ZIP archive", "application/zip"],
+  ["1f8b", 0, "GZIP archive", "application/gzip"],
+  ["377abcaf271c", 0, "7-Zip archive", "application/x-7z-compressed"],
+  ["526172211a07", 0, "RAR archive", "application/vnd.rar"],
+  ["494433", 0, "MP3 audio", "audio/mpeg"],
+  ["664c6143", 0, "FLAC audio", "audio/flac"],
+  ["4f676753", 0, "Ogg media", "application/ogg"],
+  ["1a45dfa3", 0, "Matroska or WebM video", "video/x-matroska"],
+  ["774f4632", 0, "WOFF2 font", "font/woff2"],
+  ["774f4646", 0, "WOFF font", "font/woff"],
+  ["4d5a", 0, "Windows program", "application/vnd.microsoft.portable-executable"],
+  ["7f454c46", 0, "Linux program (ELF)", "application/x-elf"],
+  ["53514c69746520666f726d6174203300", 0, "SQLite database", "application/vnd.sqlite3"],
+];
+function sniff(buf) {
+  if (buf.subarray(4, 8).toString("latin1") === "ftyp") {
+    const brand = buf.subarray(8, 12).toString("latin1");
+    if (/^avi[fs]$/.test(brand)) return { type: "AVIF image", mime: "image/avif" };
+    if (/^(hei[cx]|mif1|msf1)$/.test(brand)) return { type: "HEIC image", mime: "image/heic" };
+    if (/^M4[AB] $/.test(brand)) return { type: "M4A audio", mime: "audio/mp4" };
+    return brand === "qt  " ? { type: "QuickTime video", mime: "video/quicktime" } : { type: "MP4 video", mime: "video/mp4" };
   }
-  return "";
+  const hit = SIGNATURES.find(([hex, at]) => buf.subarray(at, at + hex.length / 2).toString("hex") === hex);
+  if (hit) return { type: hit[2], mime: hit[3] };
+  if (!buf.length) return { type: "Empty file", mime: "application/x-empty" };
+  try {
+    const s = new TextDecoder("utf-8", { fatal: true }).decode(buf);
+    if (/[\0-\x08\x0e-\x1a]/.test(s)) throw 0;
+    if (/^\s*(<\?xml[\s\S]*?\?>\s*)?(<!--[\s\S]*?-->\s*)*<svg[\s>]/i.test(s)) return { type: "SVG image", mime: "image/svg+xml" };
+    return { type: "UTF-8 text", mime: "text/plain" };
+  } catch {
+    return { type: "Unknown binary data", mime: "application/octet-stream" };
+  }
+}
+const digest = (algorithm, buf) => crypto.createHash(algorithm).update(buf).digest("hex");
+const hashes = (buf) => ({ md5: digest("md5", buf), sha1: digest("sha1", buf), sha256: digest("sha256", buf), sha512: digest("sha512", buf) });
+
+function createZip(args) {
+  const files = filesOf(args);
+  const entries = {};
+  for (const f of files) {
+    const { name, ext } = path.parse(f);
+    let entry = name + ext;
+    for (let n = 2; Object.hasOwn(entries, entry); n++) entry = `${name} (${n})${ext}`;
+    entries[entry] = new Uint8Array(read(f));
+  }
+  return binary(zipSync(entries), "application/zip", `Zipped ${files.length} file(s): ${Object.keys(entries).join(", ")}`);
+}
+function openZip(args, o) {
+  const file = filesOf(args)[0];
+  let entries;
+  try {
+    entries = unzipSync(new Uint8Array(read(file)));
+  } catch (e) {
+    fail(e.message.startsWith("File not found") ? e.message : `${path.basename(file)} is not a readable ZIP file.`);
+  }
+  if (o.entry === undefined)
+    return json(Object.entries(entries).filter(([n]) => !n.endsWith("/")).map(([name, u8]) => ({ name, bytes: u8.length })), "To extract one file, set options.entry and output_file.");
+  if (!Object.hasOwn(entries, o.entry)) fail(`"${o.entry}" is not in this ZIP.`);
+  return binary(entries[o.entry], "application/octet-stream", `Extracted ${o.entry}`);
 }
 
-function writeOutOrReturn(outputFile, data, mime = "application/octet-stream", summaryText = "") {
-  if (outputFile) {
-    const abs = resolveSafe(outputFile);
-    fs.mkdirSync(path.dirname(abs), { recursive: true });
-    fs.writeFileSync(abs, data);
-    return {
-      ok: true,
-      output_file: abs,
-      bytes: data.length,
-      mime,
-      summary: summaryText || `Wrote ${data.length} bytes to ${abs}`,
-    };
-  }
-  if (typeof data === "string") {
-    return { ok: true, output_text: data, summary: summaryText || "Completed locally" };
-  }
-  return {
-    ok: true,
-    output_base64: Buffer.from(data).toString("base64"),
-    bytes: data.length,
-    mime,
-    summary: summaryText || `Generated ${data.length} bytes (${mime})`,
-  };
+// ---------- QR codes ----------
+async function qr(value, args) {
+  if (!value) fail("Provide the QR code content in input_text.");
+  if (!args.output_file || /\.svg$/i.test(args.output_file)) return text(await QRCode.toString(value, { type: "svg" }), "SVG QR code");
+  if (!/\.png$/i.test(args.output_file)) fail("output_file must end in .png or .svg.");
+  return binary(await QRCode.toBuffer(value, { width: 512 }), "image/png", "PNG QR code");
 }
 
-function inferSchema(val, name = "RecordItem") {
-  const sample = Array.isArray(val) ? val[0] ?? {} : val;
-  if (!sample || typeof sample !== "object") {
-    return { zod: "const Schema = z.unknown();", pydantic: "class Root(BaseModel):\n    pass", sql: "CREATE TABLE root ();" };
-  }
-  const entries = Object.entries(sample);
-  const zodFields = entries.map(([k, v]) => {
-    const t = typeof v === "number" ? "z.number()" : typeof v === "boolean" ? "z.boolean()" : Array.isArray(v) ? "z.array(z.unknown())" : typeof v === "object" && v !== null ? "z.record(z.string(), z.unknown())" : "z.string()";
-    return `  ${k}: ${t},`;
-  });
-  const pyFields = entries.map(([k, v]) => {
-    const t = typeof v === "number" ? (Number.isInteger(v) ? "int" : "float") : typeof v === "boolean" ? "bool" : Array.isArray(v) ? "list[Any]" : typeof v === "object" && v !== null ? "dict[str, Any]" : "str";
-    return `    ${k}: ${t}`;
-  });
-  const sqlFields = entries.map(([k, v]) => {
-    const t = typeof v === "number" ? (Number.isInteger(v) ? "INTEGER" : "DOUBLE PRECISION") : typeof v === "boolean" ? "BOOLEAN" : typeof v === "object" && v !== null ? "JSONB" : "TEXT";
-    return `  ${k} ${t}`;
-  });
-  return {
-    zod: `import { z } from "zod";\n\nexport const ${name}Schema = z.object({\n${zodFields.join("\n")}\n});\nexport type ${name} = z.infer<typeof ${name}Schema>;`,
-    pydantic: `from pydantic import BaseModel\nfrom typing import Any\n\nclass ${name}(BaseModel):\n${pyFields.join("\n")}`,
-    sql: `CREATE TABLE ${name.toLowerCase()}s (\n${sqlFields.join(",\n")}\n);`,
-  };
-}
-
-function runLocalSql(csvText, query) {
-  const lines = csvText.trim().split(/\r?\n/).filter(Boolean);
-  if (!lines.length) return { error: "Empty CSV input" };
-  const headers = lines[0].split(",").map((h) => h.trim().replace(/^"|"$/g, ""));
-  const rows = lines.slice(1).map((line) => {
-    const vals = line.split(",").map((v) => v.trim().replace(/^"|"$/g, ""));
-    const rec = {};
-    headers.forEach((h, i) => {
-      const s = vals[i] ?? "";
-      rec[h] = s !== "" && !Number.isNaN(Number(s)) ? Number(s) : s;
-    });
-    return rec;
-  });
-  const q = String(query || "SELECT * FROM data").trim().replace(/;+$/, "");
-  const m = /^select\s+([\s\S]+?)\s+from\s+\w+(?:\s+where\s+([\s\S]+?))?(?:\s+order\s+by\s+([a-zA-Z0-9_."-]+)(?:\s+(asc|desc))?)?(?:\s+limit\s+(\d+))?\s*$/i.exec(q);
-  if (!m) return { error: "Invalid SQL query syntax" };
-  let filtered = rows;
-  if (m[2]) {
-    const wm = /^\s*([a-zA-Z0-9_."-]+)\s*(=|!=|>=|<=|>|<)\s*(.+?)\s*$/.exec(m[2]);
-    if (wm) {
-      const col = wm[1].replace(/^"|"$/g, "");
-      const op = wm[2];
-      const rhsRaw = wm[3].replace(/^['"]|['"]$/g, "");
-      const rhs = !Number.isNaN(Number(rhsRaw)) ? Number(rhsRaw) : rhsRaw;
-      filtered = rows.filter((r) => {
-        const cell = r[col];
-        if (op === "=") return String(cell) === String(rhs);
-        if (op === "!=") return String(cell) !== String(rhs);
-        if (op === ">") return Number(cell) > Number(rhs);
-        if (op === "<") return Number(cell) < Number(rhs);
-        if (op === ">=") return Number(cell) >= Number(rhs);
-        if (op === "<=") return Number(cell) <= Number(rhs);
-        return true;
-      });
+function base64(args, o) {
+  if (wantsDecode(o)) {
+    const s = textOf(args).trim().replace(/^data:[^,]*;base64,/, "").replace(/\s/g, "").replace(/-/g, "+").replace(/_/g, "/");
+    if (!s || !/^[A-Za-z0-9+/]+={0,2}$/.test(s) || s.replace(/=+$/, "").length % 4 === 1) fail("That is not valid Base64.");
+    const bytes = Buffer.from(s, "base64");
+    if (args.output_file) return binary(bytes, sniff(bytes).mime, `Decoded ${bytes.length} bytes`);
+    try {
+      return text(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+    } catch {
+      return fail("The decoded data is not text. Set output_file to save it.");
     }
   }
-  if (m[3]) {
-    const col = m[3].replace(/^"|"$/g, "");
-    const dir = (m[4] || "asc").toLowerCase();
-    filtered = [...filtered].sort((a, b) => (dir === "desc" ? Number(b[col]) - Number(a[col]) : Number(a[col]) - Number(b[col])));
+  const bytes = typeof args.input_text === "string" ? Buffer.from(args.input_text) : read(filesOf(args)[0]);
+  return text(bytes.toString("base64"));
+}
+
+const cryptoHash = (args) => json(hashes(typeof args.input_text === "string" ? Buffer.from(args.input_text) : read(filesOf(args)[0])));
+
+/** tool id -> (args, options) => result */
+const fromPaths = (run) => (args, o) => {
+  const paths = args.input_files?.length ? args.input_files : args.input_file ? [args.input_file] : [];
+  return run({ files: paths.map((f) => ({ name: path.basename(f), bytes: new Uint8Array(read(f)) })), out: args.output_file }, o);
+};
+let qpdf;
+const SECURITY_TOOLS = securityTools(async () => {
+  if (!qpdf) {
+    const require = createRequire(import.meta.url);
+    qpdf = { createModule: require("@neslinesli93/qpdf-wasm"), options: { wasmBinary: fs.readFileSync(require.resolve("@neslinesli93/qpdf-wasm/dist/qpdf.wasm")) } };
   }
-  const limit = m[5] ? parseInt(m[5], 10) : 100;
-  return { headers, count: filtered.length, rows: filtered.slice(0, limit) };
+  return qpdf;
+});
+const FILE_TOOLS = {
+  ...Object.fromEntries(Object.entries(SECURITY_TOOLS).map(([id, run]) => [id, fromPaths(run)])),
+  ...Object.fromEntries(Object.entries(IMAGE_TOOLS).map(([id, run]) => [id, fromPaths(run)])),
+  ...Object.fromEntries(Object.entries(PDF_TOOLS).map(([id, run]) => [id, fromPaths(run)])),
+  "text-to-pdf": (args, o) => PDF_TOOLS["text-to-pdf"]({ files: [], text: textOf(args) }, o),
+  "markdown-to-pdf": (args, o) => PDF_TOOLS["markdown-to-pdf"]({ files: [], text: textOf(args) }, o),
+  ...RANDOM_TOOLS,
+  "zip-create": createZip,
+  "zip-tool": (args, o) => {
+    const files = filesOf(args);
+    return files.length === 1 && sniff(read(files[0])).mime === "application/zip" && !/\.(docx|xlsx|pptx)$/i.test(files[0]) ? openZip(args, o) : createZip(args);
+  },
+  "zip-browser": openZip,
+  "file-inspector": (args) =>
+    json(
+      filesOf(args).map((f) => {
+        const buf = read(f);
+        return { file: path.basename(f), bytes: buf.length, ...sniff(buf), modified: fs.statSync(path.resolve(f)).mtime.toISOString(), sha256: digest("sha256", buf), firstBytes: buf.subarray(0, 32).toString("hex").replace(/..(?=.)/g, "$& ") };
+      }),
+    ),
+  "file-type-detector": (args) => json(filesOf(args).map((f) => ({ file: path.basename(f), ...sniff(read(f)) }))),
+  "duplicate-files": (args) => {
+    const files = filesOf(args, 2);
+    const groups = Map.groupBy ? Map.groupBy(files, (f) => digest("sha256", read(f))) : files.reduce((m, f) => m.set(digest("sha256", read(f)), [...(m.get(digest("sha256", read(f))) ?? []), f]), new Map());
+    const same = [...groups].filter(([, g]) => g.length > 1).map(([sha256, g]) => ({ sha256, files: g }));
+    return json({ checked: files.length, duplicateGroups: same });
+  },
+  "hash-generator": cryptoHash,
+  "file-hash": (args) => json(filesOf(args).map((f) => ({ file: path.basename(f), ...hashes(read(f)) }))),
+  base64,
+  "base64-decode": base64,
+  "image-to-base64": (args) => {
+    const bytes = read(filesOf(args)[0]);
+    const { mime } = sniff(bytes);
+    if (!mime.startsWith("image/")) fail("That file is not an image.");
+    return text(`data:${mime};base64,${bytes.toString("base64")}`);
+  },
+  "qr-generator": (args) => qr(textOf(args), args),
+  "wifi-qr": (args, o) => {
+    if (!o.ssid) fail("Set options.ssid, and options.password unless the network is open.");
+    const esc = (s) => String(s).replace(/[\\;,:"]/g, "\\$&");
+    const security = String(o.security ?? (o.password ? "WPA" : "nopass"));
+    if (!["WPA", "WEP", "nopass"].includes(security)) fail("options.security must be WPA, WEP or nopass.");
+    return qr(`WIFI:T:${security};S:${esc(o.ssid)};${o.password ? `P:${esc(o.password)};` : ""}${o.hidden ? "H:true;" : ""};`, args);
+  },
+  "vcard-qr": (args, o) => {
+    if (!o.name) fail("Set options.name, and optionally phone, email, company, title and url.");
+    const esc = (s) => String(s).replace(/\r?\n/g, "\\n").replace(/[\\;,](?!n)/g, "\\$&");
+    const [first, ...rest] = String(o.name).trim().split(/\s+/);
+    const fields = [["ORG", o.company], ["TITLE", o.title], ["TEL", o.phone], ["EMAIL", o.email], ["URL", o.url]].filter(([, v]) => v);
+    return qr(["BEGIN:VCARD", "VERSION:3.0", `N:${esc(rest.join(" "))};${esc(first)};;;`, `FN:${esc(o.name)}`, ...fields.map(([k, v]) => `${k}:${esc(v)}`), "END:VCARD"].join("\r\n"), args);
+  },
+};
+
+/** True when this server can run the tool itself, rather than pointing to the browser app. */
+export const runsHere = (id) => Object.hasOwn(FILE_TOOLS, id) || Object.hasOwn(TEXT_TOOLS, id);
+export const HANDLED_IDS = [...Object.keys(FILE_TOOLS), ...Object.keys(TEXT_TOOLS)];
+
+const APP_URL = (process.env.DROPMILL_URL ?? "https://dropmill.cv").replace(/\/+$/, "");
+
+async function runTool(tool, args) {
+  // The preset describes the web page's starting view. Only the encode/decode direction applies here.
+  const given = args.options ?? {};
+  const options = tool.preset?.dir && given.dir === undefined && given.mode === undefined ? { ...given, dir: tool.preset.dir } : given;
+  if (Object.hasOwn(FILE_TOOLS, tool.id)) return FILE_TOOLS[tool.id](args, options);
+  return TEXT_TOOLS[tool.id](textOf(args), options);
 }
 
-function calcSubnet(cidr) {
-  const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})\/(\d{1,2})$/.exec(String(cidr).trim());
-  if (!m) return null;
-  const octets = [Number(m[1]), Number(m[2]), Number(m[3]), Number(m[4])];
-  const prefix = Number(m[5]);
-  if (octets.some((o) => o > 255) || prefix < 0 || prefix > 32) return null;
-  const ip = ((octets[0] << 24) | (octets[1] << 16) | (octets[2] << 8) | octets[3]) >>> 0;
-  const mask = prefix === 0 ? 0 : (0xffffffff << (32 - prefix)) >>> 0;
-  const net = (ip & mask) >>> 0;
-  const bcast = (net | (~mask >>> 0)) >>> 0;
-  const toIp = (n) => [(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255].join(".");
-  const totalHosts = Math.pow(2, 32 - prefix);
-  return {
-    network: toIp(net),
-    broadcast: toIp(bcast),
-    netmask: toIp(mask),
-    firstHost: prefix >= 31 ? toIp(net) : toIp(net + 1),
-    lastHost: prefix >= 31 ? toIp(bcast) : toIp(bcast - 1),
-    usableHosts: prefix >= 31 ? totalHosts : Math.max(0, totalHosts - 2),
-  };
-}
-
-/**
- * Execute any supported Dropmill engine deterministically in Node.
- */
+/** Run one tool. Always resolves; problems come back as { ok: false, error }. */
 export async function executeDropmillTool(tool, args = {}) {
-  const impl = tool.impl;
-  const options = { ...(tool.preset ?? {}), ...(args.options ?? {}) };
-  const text = readTextOrFile(args);
-
-  // 1. PDF Tools (pdf-lib on local files or text)
-  if (impl === "text-to-pdf") {
-    const pdf = await PDFDocument.create();
-    const font = await pdf.embedFont(StandardFonts.Helvetica);
-    const page = pdf.addPage([612, 792]);
-    let y = 740;
-    for (const line of text.split(/\r?\n/)) {
-      if (y < 40) break;
-      page.drawText(line.slice(0, 95), { x: 48, y, size: 12, font, color: rgb(0.1, 0.12, 0.16) });
-      y -= 18;
-    }
-    const bytes = await pdf.save();
-    return writeOutOrReturn(args.output_file, Buffer.from(bytes), "application/pdf", `Generated PDF (${bytes.length} bytes)`);
-  }
-
-  if (impl === "pdf-merge") {
-    const inputs = Array.isArray(args.input_files) && args.input_files.length ? args.input_files : args.input_file ? [args.input_file] : [];
-    if (!inputs.length) return { ok: false, error: "Provide input_files: string[] for pdf-merge" };
-    const merged = await PDFDocument.create();
-    for (const f of inputs) {
-      const src = await PDFDocument.load(fs.readFileSync(resolveSafe(f)));
-      const copied = await merged.copyPages(src, src.getPageIndices());
-      copied.forEach((p) => merged.addPage(p));
-    }
-    const bytes = await merged.save();
-    return writeOutOrReturn(args.output_file, Buffer.from(bytes), "application/pdf", `Merged ${inputs.length} PDFs (${merged.getPageCount()} pages total)`);
-  }
-
-  if (impl === "images-to-pdf") {
-    const inputs = Array.isArray(args.input_files) && args.input_files.length ? args.input_files : args.input_file ? [args.input_file] : [];
-    if (!inputs.length) return { ok: false, error: "Provide input_files: string[] for images-to-pdf" };
-    const pdf = await PDFDocument.create();
-    for (const f of inputs) {
-      const buf = fs.readFileSync(resolveSafe(f));
-      const img = f.toLowerCase().endsWith(".png") ? await pdf.embedPng(buf) : await pdf.embedJpg(buf);
-      const page = pdf.addPage([img.width, img.height]);
-      page.drawImage(img, { x: 0, y: 0, width: img.width, height: img.height });
-    }
-    const bytes = await pdf.save();
-    return writeOutOrReturn(args.output_file, Buffer.from(bytes), "application/pdf", `Created PDF from ${inputs.length} image(s)`);
-  }
-
-  if (["pdf-split", "pdf-rotate", "pdf-watermark", "pdf-stamp", "pdf-page-numbers", "pdf-inspector", "pdf-structure"].includes(impl)) {
-    if (!args.input_file) return { ok: false, error: `Provide input_file for ${tool.id}` };
-    const src = await PDFDocument.load(fs.readFileSync(resolveSafe(args.input_file)));
-    if (impl === "pdf-inspector" || impl === "pdf-structure") {
-      return {
-        ok: true,
-        output_text: JSON.stringify({
-          pageCount: src.getPageCount(),
-          title: src.getTitle() ?? null,
-          author: src.getAuthor() ?? null,
-          creator: src.getCreator() ?? null,
-          pages: src.getPages().map((p, i) => ({ page: i + 1, ...p.getSize() })),
-        }, null, 2),
-      };
-    }
-    if (impl === "pdf-split") {
-      const range = String(options.pages || "1");
-      const indices = range.split(",").map((n) => parseInt(n.trim(), 10) - 1).filter((i) => i >= 0 && i < src.getPageCount());
-      const out = await PDFDocument.create();
-      const copied = await out.copyPages(src, indices.length ? indices : [0]);
-      copied.forEach((p) => out.addPage(p));
-      const bytes = await out.save();
-      return writeOutOrReturn(args.output_file, Buffer.from(bytes), "application/pdf", `Split ${out.getPageCount()} pages`);
-    }
-    if (impl === "pdf-rotate") {
-      const deg = Number(options.angle || 90);
-      src.getPages().forEach((p) => p.setRotation(degrees(deg)));
-      return writeOutOrReturn(args.output_file, Buffer.from(await src.save()), "application/pdf", `Rotated ${src.getPageCount()} pages by ${deg}°`);
-    }
-    if (impl === "pdf-watermark" || impl === "pdf-stamp") {
-      const wm = String(options.text || "CONFIDENTIAL");
-      const font = await src.embedFont(StandardFonts.HelveticaBold);
-      src.getPages().forEach((p) => {
-        const { width, height } = p.getSize();
-        p.drawText(wm, { x: width / 4, y: height / 2, size: 36, font, color: rgb(0.85, 0.15, 0.2), opacity: 0.3, rotate: degrees(35) });
-      });
-      return writeOutOrReturn(args.output_file, Buffer.from(await src.save()), "application/pdf", `Applied watermark "${wm}"`);
-    }
-    if (impl === "pdf-page-numbers") {
-      const font = await src.embedFont(StandardFonts.Helvetica);
-      src.getPages().forEach((p, idx) => p.drawText(`Page ${idx + 1} / ${src.getPageCount()}`, { x: 24, y: 18, size: 10, font, color: rgb(0.3, 0.3, 0.35) }));
-      return writeOutOrReturn(args.output_file, Buffer.from(await src.save()), "application/pdf", `Numbered ${src.getPageCount()} pages`);
-    }
-  }
-
-  // 2. Files & Archives (fflate)
-  if (impl === "zip-tool") {
-    const inputs = Array.isArray(args.input_files) && args.input_files.length ? args.input_files : args.input_file ? [args.input_file] : [];
-    if (!inputs.length) return { ok: false, error: "Provide input_files: string[] for zip-tool" };
-    if (inputs.length === 1 && inputs[0].toLowerCase().endsWith(".zip") && options.mode === "list") {
-      const entries = unzipSync(fs.readFileSync(resolveSafe(inputs[0])));
-      return { ok: true, output_text: JSON.stringify(Object.entries(entries).map(([name, u8]) => ({ name, bytes: u8.length })), null, 2) };
-    }
-    const map = {};
-    for (const f of inputs) map[path.basename(f)] = new Uint8Array(fs.readFileSync(resolveSafe(f)));
-    const zipped = zipSync(map);
-    return writeOutOrReturn(args.output_file, Buffer.from(zipped), "application/zip", `Zipped ${inputs.length} file(s) (${zipped.length} bytes)`);
-  }
-
-  if (impl === "file-inspector" || impl === "duplicate-files") {
-    const inputs = Array.isArray(args.input_files) && args.input_files.length ? args.input_files : args.input_file ? [args.input_file] : [];
-    if (!inputs.length) return { ok: false, error: "Provide input_file or input_files" };
-    const seen = new Set();
-    const out = inputs.map((f) => {
-      const buf = fs.readFileSync(resolveSafe(f));
-      const sha256 = crypto.createHash("sha256").update(buf).digest("hex");
-      const dup = seen.has(sha256);
-      seen.add(sha256);
-      return { file: path.basename(f), bytes: buf.length, sha256, duplicate: dup };
-    });
-    return { ok: true, output_text: JSON.stringify(out, null, 2) };
-  }
-
-  // 3. Data & Formatters & Schema Inference
-  if (impl === "json-studio" || impl === "json-transform") {
-    const obj = JSON.parse(text);
-    const out = tool.id.includes("minify") ? JSON.stringify(obj) : JSON.stringify(obj, null, 2);
-    return writeOutOrReturn(args.output_file, out, "application/json");
-  }
-
-  if (impl === "json-to-schema") {
-    const obj = JSON.parse(text);
-    const target = String(options.target || "all");
-    const schemas = inferSchema(obj, String(options.name || "RecordItem"));
-    const out = target === "zod" ? schemas.zod : target === "pydantic" ? schemas.pydantic : target === "sql" ? schemas.sql : JSON.stringify(schemas, null, 2);
-    return writeOutOrReturn(args.output_file, out, "text/plain");
-  }
-
-  if (impl === "yaml-formatter") {
-    const parsed = yaml.load(text);
-    const out = tool.id.includes("to-json") ? JSON.stringify(parsed, null, 2) : yaml.dump(parsed, { indent: 2 });
-    return writeOutOrReturn(args.output_file, out, "text/plain");
-  }
-
-  if (impl === "json-csv" || impl === "csv-studio" || impl === "csv-convert") {
-    if (text.trim().startsWith("[") || text.trim().startsWith("{")) {
-      const arr = JSON.parse(text);
-      const rows = Array.isArray(arr) ? arr : [arr];
-      const keys = Array.from(new Set(rows.flatMap((r) => Object.keys(r))));
-      const csv = [keys.join(","), ...rows.map((r) => keys.map((k) => JSON.stringify(r[k] ?? "")).join(","))].join("\n");
-      return writeOutOrReturn(args.output_file, csv, "text/csv");
-    }
-    const lines = text.trim().split(/\r?\n/).filter(Boolean);
-    const headers = lines[0].split(",").map((h) => h.trim().replace(/^"|"$/g, ""));
-    const rows = lines.slice(1).map((line) => {
-      const vals = line.split(",").map((v) => v.trim().replace(/^"|"$/g, ""));
-      const rec = {};
-      headers.forEach((h, i) => (rec[h] = vals[i] ?? ""));
-      return rec;
-    });
-    return writeOutOrReturn(args.output_file, JSON.stringify(rows, null, 2), "application/json");
-  }
-
-  if (impl === "sql-tools") {
-    return { ok: true, output_text: JSON.stringify(runLocalSql(text, options.query), null, 2) };
-  }
-
-  // 4. Text, Encoding, Cryptography, IDs & Calculators
-  if (impl === "hash-generator") {
-    const buf = args.input_file && !args.input_text ? fs.readFileSync(resolveSafe(args.input_file)) : Buffer.from(text, "utf8");
+  if (!runsHere(tool.id)) {
+    const web_url = `${APP_URL}/#tool=${encodeURIComponent(tool.id)}`;
     return {
       ok: true,
-      output_text: JSON.stringify({
-        sha256: crypto.createHash("sha256").update(buf).digest("hex"),
-        sha512: crypto.createHash("sha512").update(buf).digest("hex"),
-        md5: crypto.createHash("md5").update(buf).digest("hex"),
-      }, null, 2),
+      mode: "interactive_browser_handoff",
+      tool_id: tool.id,
+      web_url,
+      output_text: `NOT RUN. "${tool.name}" (${tool.id}) only works in the Dropmill browser app, so nothing was processed. Ask the user to open ${web_url}.`,
     };
   }
-
-  if (impl === "uuid-generator") {
-    const count = Math.min(50, Math.max(1, Number(options.count || 5)));
-    return { ok: true, output_text: Array.from({ length: count }, () => crypto.randomUUID()).join("\n") };
-  }
-
-  if (impl === "password-generator") {
-    const len = Math.min(128, Math.max(8, Number(options.length || 24)));
-    const chars = "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789!@#$%^&*_-";
-    const bytes = crypto.randomBytes(len);
-    return { ok: true, output_text: Array.from(bytes, (b) => chars[b % chars.length]).join("") };
-  }
-
-  if (impl === "jwt-decoder") {
-    const [h, p] = text.trim().split(".");
-    const dec = (seg) => seg ? JSON.parse(Buffer.from(seg.replace(/-/g, "+").replace(/_/g, "/"), "base64").toString("utf8")) : null;
-    return { ok: true, output_text: JSON.stringify({ header: dec(h), payload: dec(p) }, null, 2) };
-  }
-
-  if (impl === "base64" || impl === "encoding-converter") {
-    const mode = String(options.mode || (tool.id.includes("decode") ? "b64-dec" : "b64-enc"));
-    if (mode === "b64-dec" || tool.id.includes("decode")) {
-      return { ok: true, output_text: Buffer.from(text.trim(), "base64").toString("utf8") };
-    }
-    return { ok: true, output_text: Buffer.from(text, "utf8").toString("base64") };
-  }
-
-  if (impl === "url-encoder" || impl === "url-tools") {
-    return { ok: true, output_text: tool.id.includes("decode") ? decodeURIComponent(text) : encodeURIComponent(text) };
-  }
-
-  if (impl === "text-redactor") {
-    const redacted = text
-      .replace(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g, "[REDACTED_EMAIL]")
-      .replace(/(?:\+?\d{1,3}[\s.-]?)?(?:\(\d{3}\)|\d{3})[\s.-]?\d{3}[\s.-]?\d{4}/g, "[REDACTED_PHONE]")
-      .replace(/\b(?:\d[ -]*?){13,19}\b/g, "[REDACTED_CARD]")
-      .replace(/\b(?:\d{1,3}\.){3}\d{1,3}\b/g, "[REDACTED_IP]");
-    return writeOutOrReturn(args.output_file, redacted, "text/plain");
-  }
-
-  if (impl === "text-analyzer" || tool.id === "word-counter") {
-    const words = text.trim() ? text.trim().split(/\s+/).length : 0;
-    return { ok: true, output_text: JSON.stringify({ words, chars: text.length, lines: text ? text.split(/\r?\n/).length : 0 }, null, 2) };
-  }
-
-  if (impl === "slug-generator") {
-    return { ok: true, output_text: text.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") };
-  }
-
-  if (impl === "network-tools") {
-    return { ok: true, output_text: JSON.stringify(calcSubnet(text || String(options.cidr || "192.168.1.0/24")), null, 2) };
-  }
-
-  if (impl === "qr-generator") {
+  try {
+    const result = await runTool(tool, args);
+    const data = result.bytes ?? result.text;
     if (args.output_file) {
-      const abs = resolveSafe(args.output_file);
+      const abs = path.resolve(args.output_file);
       fs.mkdirSync(path.dirname(abs), { recursive: true });
-      await QRCode.toFile(abs, text || "https://dropmill.local");
-      return { ok: true, output_file: abs, summary: `Saved QR code image to ${abs}` };
+      fs.writeFileSync(abs, data);
+      return { ok: true, output_file: abs, bytes: Buffer.byteLength(data), ...(result.mime ? { mime: result.mime } : {}), summary: result.summary ?? "Completed locally" };
     }
-    const svg = await QRCode.toString(text || "https://dropmill.local", { type: "svg" });
-    return { ok: true, output_text: svg };
+    if (result.bytes) return { ok: true, output_base64: Buffer.from(result.bytes).toString("base64"), bytes: result.bytes.length, mime: result.mime, summary: result.summary };
+    return { ok: true, output_text: result.text, ...(result.summary ? { summary: result.summary } : {}) };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) };
   }
+}
 
-  // Fallback for interactive browser-only GUI tools (Canvas, Webcam, Whiteboard, Live Visual Editors)
-  const webUrl = `http://localhost:4173/#tool=${encodeURIComponent(tool.id)}${
-    args.options ? `&preset=${encodeURIComponent(JSON.stringify(args.options))}` : ""
-  }`;
-  return {
-    ok: true,
-    mode: "interactive_browser_handoff",
-    tool_id: tool.id,
-    web_url: webUrl,
-    output_text: `Tool "${tool.name}" (${tool.id}) is a browser visual studio. Open or share this preconfigured Dropmill URL: ${webUrl}`,
-  };
+const EXTENSIONS = { [PDF]: ".pdf", "application/zip": ".zip", "image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp", "image/avif": ".avif" };
+
+/** Run tools in order, passing each result to the next. Stops at the first step that fails or cannot run here. */
+export async function executePipeline(steps, args = {}) {
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "dropmill-"));
+  try {
+    let input = { input_text: args.input_text, input_file: args.input_file, input_files: args.input_files };
+    const log = [];
+    for (const [i, { tool, options }] of steps.entries()) {
+      const label = `Step ${i + 1} (${tool.id})`;
+      if (!runsHere(tool.id)) return { ok: false, error: `${label} only works in the browser app. No output was produced.` };
+      const last = i === steps.length - 1;
+      const res = await executeDropmillTool(tool, { ...input, options, output_file: last ? args.output_file : undefined });
+      if (!res.ok) return { ok: false, error: `${label} failed: ${res.error}` };
+      log.push(`${tool.id}: ${res.summary ?? "ok"}`);
+      if (last) {
+        const { ok, summary, ...output } = res;
+        return { ok: true, log, ...output };
+      }
+      const next = steps[i + 1].tool.id;
+      if (res.output_base64 !== undefined || Object.hasOwn(FILE_TOOLS, next)) {
+        // Files continue as files. Text also gets one, for a next step such as zip-create that reads files.
+        const file = path.join(temp, `${i + 1}-${tool.id}${EXTENSIONS[res.mime] ?? (res.output_base64 === undefined ? ".txt" : ".bin")}`);
+        fs.writeFileSync(file, res.output_base64 === undefined ? res.output_text : Buffer.from(res.output_base64, "base64"));
+        input = { input_file: file, input_files: [file] };
+      } else input = { input_text: res.output_text };
+    }
+  } finally {
+    fs.rmSync(temp, { recursive: true, force: true });
+  }
 }

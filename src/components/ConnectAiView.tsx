@@ -4,73 +4,58 @@ import { searchTools, TOOLS } from "@/catalog/tools";
 import { redactPii } from "@/engines/text-transforms";
 import { Terminal, Code2, Copy, Check } from "lucide-react";
 
-type ClientId = "Antigravity" | "Claude" | "Claude Desktop" | "Codex" | "Cursor" | "CLI";
+type ClientId = "Claude Code" | "Claude Desktop" | "Codex" | "Cursor" | "Antigravity" | "Terminal";
+type Computer = "windows" | "other";
 
-const CLIENT_CONFIGS: Record<ClientId, { subtitle: string; code: string }> = {
-  Antigravity: {
-    subtitle: "Add this server to your MCP configuration or install the bundled plugin.",
-    code: `{
-  "mcpServers": {
-    "dropmill": {
-      "command": "node",
-      "args": ["d:/fkjellykit/mcp/server.mjs"]
-    }
-  }
-}`,
-  },
-  Claude: {
-    subtitle: "Run this command in a terminal with Claude Code installed.",
-    code: "claude mcp add dropmill -- node d:/fkjellykit/mcp/server.mjs",
+/** The website serves the server as an npm package. See mcp/pack.mjs. */
+const PACKAGE = "https://dropmill.cv/dropmill-mcp.tgz";
+/** Some apps on Windows cannot start npx directly. */
+const launch = (computer: Computer) => (computer === "windows" ? ["cmd", "/c", "npx", "-y", PACKAGE] : ["npx", "-y", PACKAGE]);
+const json = (computer: Computer) => {
+  const [command, ...args] = launch(computer);
+  return JSON.stringify({ mcpServers: { dropmill: { command, args } } }, null, 2);
+};
+
+const CLIENTS: Record<ClientId, { subtitle: string; file: string; code: (computer: Computer) => string }> = {
+  "Claude Code": {
+    subtitle: "Run this in a terminal.",
+    file: "Terminal",
+    code: (c) => `claude mcp add --scope user dropmill -- ${launch(c).join(" ")}`,
   },
   "Claude Desktop": {
-    subtitle: "Add this entry to claude_desktop_config.json.",
-    code: JSON.stringify(
-      { mcpServers: { dropmill: { command: "node", args: ["d:/fkjellykit/mcp/server.mjs"] } } },
-      null,
-      2,
-    ),
+    subtitle: "Open Settings, Developer, Edit Config. Add this to the file, then restart Claude.",
+    file: "claude_desktop_config.json",
+    code: json,
   },
   Codex: {
-    subtitle: "OpenAI Codex CLI (~/.codex/config.toml)",
-    code: `[mcp_servers.dropmill]
-command = "node"
-args = ["d:/fkjellykit/mcp/server.mjs"]`,
+    subtitle: "Add this to ~/.codex/config.toml.",
+    file: "config.toml",
+    code: (c) => {
+      const [command, ...args] = launch(c);
+      return `[mcp_servers.dropmill]\ncommand = "${command}"\nargs = ${JSON.stringify(args)}\nstartup_timeout_sec = 90`;
+    },
   },
-  Cursor: {
-    subtitle: "Cursor workspace config (.cursor/mcp.json)",
-    code: `{
-  "mcpServers": {
-    "dropmill": {
-      "command": "node",
-      "args": ["d:/fkjellykit/mcp/server.mjs"]
-    }
-  }
-}`,
-  },
-  CLI: {
-    subtitle: "Run these examples in a shell with Node.js installed.",
-    code: `node d:/fkjellykit/mcp/server.mjs --cli search "merge pdf"
-node d:/fkjellykit/mcp/server.mjs --cli run json-to-schema '{"id":1,"active":true}'`,
+  Cursor: { subtitle: "Add this to ~/.cursor/mcp.json.", file: "mcp.json", code: json },
+  Antigravity: { subtitle: "Open Manage MCP Servers, View raw config, and add this.", file: "mcp_config.json", code: json },
+  Terminal: {
+    subtitle: "Try it without an AI app.",
+    file: "Terminal",
+    code: () => `npx -y ${PACKAGE} --cli search "merge pdf"\nnpx -y ${PACKAGE} --cli run hash-generator "hello"`,
   },
 };
 
 type DemoPreset = "zod" | "redact-hash" | "search" | "handoff";
 
 export function ConnectAiView({ onOpenTool }: { onOpenTool?: (toolId: string) => void }) {
-  const [client, setClient] = useState<ClientId>("Antigravity");
+  const [client, setClient] = useState<ClientId>("Claude Code");
   const [copied, setCopied] = useState(false);
   const [demo, setDemo] = useState<DemoPreset>("zod");
-  const [inputPayload, setInputPayload] = useState('{"id": 42, "email": "ada@dropmill.local", "offline": true}');
+  const [inputPayload, setInputPayload] = useState('{"id": 42, "email": "ada@example.com", "offline": true}');
   const [output, setOutput] = useState<string>("");
 
   const [copyError, setCopyError] = useState(false);
-  const [root, setRoot] = useState("d:/fkjellykit");
-  const path = root.trim().replaceAll("\\", "/").replace(/\/+$/, "");
-  const config = CLIENT_CONFIGS[client].code.replaceAll("d:/fkjellykit/mcp/server.mjs", () =>
-    client === "CLI" || client === "Claude"
-      ? "'" + (path + "/mcp/server.mjs").replaceAll("'", "'\\''") + "'"
-      : JSON.stringify(path + "/mcp/server.mjs").slice(1, -1),
-  );
+  const [computer, setComputer] = useState<Computer>(() => (/Win/.test(navigator.userAgent) ? "windows" : "other"));
+  const config = CLIENTS[client].code(computer);
   const copyConfig = async () => {
     try {
       await navigator.clipboard.writeText(config);
@@ -91,7 +76,7 @@ export function ConnectAiView({ onOpenTool }: { onOpenTool?: (toolId: string) =>
           tool: "dropmill_pipe",
           arguments: {
             steps: [{ tool_id: "text-redactor" }, { tool_id: "hash-generator" }],
-            input_text: "Contact ada@dropmill.local at 192.168.1.5",
+            input_text: "Contact ada@example.com at 192.168.1.5",
           },
         },
         null,
@@ -141,7 +126,7 @@ export function ConnectAiView({ onOpenTool }: { onOpenTool?: (toolId: string) =>
       return;
     }
     if (demo === "redact-hash") {
-      const redacted = redactPii("Contact ada@dropmill.local at 192.168.1.5");
+      const redacted = redactPii("Contact ada@example.com at 192.168.1.5");
       const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(redacted));
       const sha256 = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
       setOutput(JSON.stringify({ pipelineStepsCompleted: 2, redactedPreview: redacted, sha256 }, null, 2));
@@ -166,7 +151,7 @@ export function ConnectAiView({ onOpenTool }: { onOpenTool?: (toolId: string) =>
           <Terminal /> Client setup
         </h2>
         <div className="wb-tabs">
-          {(Object.keys(CLIENT_CONFIGS) as ClientId[]).map((id) => (
+          {(Object.keys(CLIENTS) as ClientId[]).map((id) => (
             <button
               key={id}
               aria-pressed={client === id}
@@ -176,36 +161,43 @@ export function ConnectAiView({ onOpenTool }: { onOpenTool?: (toolId: string) =>
                 setCopyError(false);
               }}
             >
-              {id === "Claude" ? "Claude Code" : id}
+              {id}
             </button>
           ))}
         </div>
         <div className="wb-config">
           <div>
-            <h3>Project folder</h3>
-            <input
-              aria-label="Project folder"
-              value={root}
-              onChange={(e) => {
-                setRoot(e.target.value);
-                setCopied(false);
-              }}
-            />
+            <h3>Your computer</h3>
+            <div className="wb-tabs">
+              {(
+                [
+                  ["windows", "Windows"],
+                  ["other", "Mac or Linux"],
+                ] as const
+              ).map(([id, label]) => (
+                <button
+                  key={id}
+                  aria-pressed={computer === id}
+                  onClick={() => {
+                    setComputer(id);
+                    setCopied(false);
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <h3>{client}</h3>
+            <p>{CLIENTS[client].subtitle}</p>
             <p>
-              Choose the folder containing <code>mcp/server.mjs</code> on the computer running your client.
+              You need <a href="https://nodejs.org" target="_blank" rel="noreferrer">Node.js 20 or newer</a>. The first start can take a minute while the tools download.
             </p>
-            <h3>{client === "CLI" ? "Command line" : client} setup</h3>
-            <p>{CLIENT_CONFIGS[client].subtitle}</p>
-            {client === "Antigravity" && <code>{path}/plugin</code>}
+            <p>The tools run on your computer. Dropmill does not upload your files, but your AI app can read what the tools return.</p>
           </div>
           <div className="wb-code">
             <header>
-              {client === "Codex"
-                ? "config.toml"
-                : client === "CLI" || client === "Claude"
-                  ? "Terminal"
-                  : "MCP configuration"}
-              <button disabled={!path} onClick={copyConfig}>
+              {CLIENTS[client].file}
+              <button onClick={copyConfig}>
                 {copied ? <Check /> : <Copy />}
                 {copied ? "Copied" : "Copy"}
               </button>

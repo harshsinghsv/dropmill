@@ -530,7 +530,7 @@ export function DevAndDataView({ meta, initialData, onPipe }: ToolComponentProps
       Array.from({ length: 10 }, (_, i) => ({
         id: crypto.randomUUID(),
         name: `User ${i + 1}`,
-        email: `user${i + 1}@dropmill.local`,
+        email: `user${i + 1}@example.com`,
         role: i % 2 === 0 ? "admin" : "editor",
       })),
       null,

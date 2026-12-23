@@ -3,11 +3,12 @@ import fs from "node:fs";
 import path from "node:path";
 import readline from "node:readline";
 import { fileURLToPath } from "node:url";
-import { executeDropmillTool } from "./engines.mjs";
+import { executeDropmillTool, executePipeline, runsHere } from "./engines.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const CATALOG = JSON.parse(fs.readFileSync(path.join(__dirname, "catalog.json"), "utf8"));
 const TOOL_BY_ID = new Map(CATALOG.map((t) => [t.id, t]));
+const RUNNABLE = CATALOG.filter((t) => runsHere(t.id)).length;
 
 function searchCatalog(query = "", category = "", limit = 6) {
   const q = String(query).trim().toLowerCase();
@@ -15,7 +16,15 @@ function searchCatalog(query = "", category = "", limit = 6) {
   const tokens = qWords.split(/\s+/).filter(Boolean);
   const max = Math.min(20, Math.max(1, Number(limit) || 6));
   const pool = category ? CATALOG.filter((t) => t.category === category) : CATALOG;
-  if (!q) return pool.slice(0, max);
+  const hit = (t) => ({
+    id: t.id,
+    name: t.name,
+    category: t.category,
+    runs_here: runsHere(t.id),
+    description: t.description,
+    accepts: t.accepts,
+  });
+  if (!q) return pool.slice(0, max).map(hit);
 
   const scored = [];
   for (const t of pool) {
@@ -37,27 +46,20 @@ function searchCatalog(query = "", category = "", limit = 6) {
     if (score > 0) scored.push({ tool: t, score });
   }
   return scored
-    .sort((a, b) => b.score - a.score)
+    .sort((a, b) => b.score - a.score || runsHere(b.tool.id) - runsHere(a.tool.id))
     .slice(0, max)
-    .map((x) => ({
-      id: x.tool.id,
-      name: x.tool.name,
-      category: x.tool.category,
-      impl: x.tool.impl,
-      description: x.tool.description,
-      accepts: x.tool.accepts,
-    }));
+    .map((x) => hit(x.tool));
 }
 
 const MCP_TOOLS = [
   {
     name: "dropmill_search",
     description:
-      "Search Dropmill's 567 local deterministic tools (PDF, images, data/SQL, schemas, encoding, crypto, QR, files). Use this instead of writing one-off scripts.",
+      `Search Dropmill's ${CATALOG.length} local tools. ${RUNNABLE} run directly through dropmill_run (images, PDF, CSV/JSON/YAML, SQL, schemas, encoding, hashing, QR, files) and are marked runs_here: true. The rest, including audio, video and design tools, only open in the browser app.`,
     inputSchema: {
       type: "object",
       properties: {
-        query: { type: "string", description: "Keywords describing the task (e.g. 'merge pdf', 'json to zod', 'sha256', 'qr code')" },
+        query: { type: "string", description: "Keywords describing the task (e.g. 'merge pdf', 'compress image', 'passport photo', 'json to zod', 'sha256', 'qr code')" },
         category: { type: "string", description: "Optional category slug (images, pdf, data, developer, text, design, files, utilities, business, social, security, media, ai-studio, diagrams, sharing)" },
         limit: { type: "number", description: "Max results (default 6, max 20)" },
       },
@@ -67,16 +69,16 @@ const MCP_TOOLS = [
   {
     name: "dropmill_run",
     description:
-      "Execute any single Dropmill tool deterministically with zero boilerplate token burn. Supports input_text or local input_file/input_files and optional output_file.",
+      "Run one Dropmill tool marked runs_here: true on input_text or local files. Set output_file for image, PDF and ZIP results. Other tools return a browser link and are NOT run.",
     inputSchema: {
       type: "object",
       properties: {
-        tool_id: { type: "string", description: "Tool ID from dropmill_search (e.g. 'pdf-merge', 'json-to-schema', 'hash-generator', 'text-redactor', 'zip-creator', 'qr-generator')" },
+        tool_id: { type: "string", description: "Tool ID from dropmill_search (e.g. 'pdf-merge', 'json-to-schema', 'hash-generator', 'text-redactor', 'zip-create', 'qr-generator')" },
         input_text: { type: "string", description: "Text, JSON, CSV, or payload string input" },
         input_file: { type: "string", description: "Path to a local file input" },
         input_files: { type: "array", items: { type: "string" }, description: "Paths to multiple local input files (for merge, zip, duplicate scan)" },
         output_file: { type: "string", description: "Optional path to write binary/text output cleanly on disk" },
-        options: { type: "object", description: "Tool-specific parameters (e.g. query, angle, pages, target, count, length)" },
+        options: { type: "object", description: "Tool-specific parameters, e.g. { pages: '1,3-5' }, { angle: 90 }, { width: 1200 }, { target_kb: 200 }, { standard: 'us' }, { target: 'zod' }, { dir: 'decode' }, { column: 'price' }. If one is missing, the error says what to set." },
       },
       required: ["tool_id"],
     },
@@ -84,7 +86,7 @@ const MCP_TOOLS = [
   {
     name: "dropmill_pipe",
     description:
-      "Chain multiple Dropmill tools sequentially in one single MCP turn, passing output of step N directly into step N+1.",
+      "Run several runs_here: true tools in order, passing each result to the next. Stops with an error if any step fails.",
     inputSchema: {
       type: "object",
       properties: {
@@ -127,10 +129,10 @@ async function handleToolCall(name, args = {}) {
       };
     }
     const res = await executeDropmillTool(tool, args);
-    return {
-      isError: res.ok === false,
-      content: [{ type: "text", text: res.output_text ?? JSON.stringify(res, null, 2) }],
-    };
+    if (!res.ok) return { isError: true, content: [{ type: "text", text: `${tool.id} failed: ${res.error}` }] };
+    if (res.output_text === undefined) return { content: [{ type: "text", text: JSON.stringify(res, null, 2) }] };
+    // The result stays alone in the first block; notes about it go in a second one.
+    return { content: [res.output_text, res.summary].filter((t) => t !== undefined).map((t) => ({ type: "text", text: t })) };
   }
 
   if (name === "dropmill_pipe") {
@@ -138,49 +140,17 @@ async function handleToolCall(name, args = {}) {
     if (!steps.length) {
       return { isError: true, content: [{ type: "text", text: "Provide at least 1 step in steps[]" }] };
     }
-    let currentText = args.input_text;
-    let currentFile = args.input_file;
-    let currentFiles = args.input_files;
-    const log = [];
-
-    for (let i = 0; i < steps.length; i++) {
-      const st = steps[i];
-      const tool = TOOL_BY_ID.get(st.tool_id);
+    const resolved = [];
+    for (const [i, st] of steps.entries()) {
+      const tool = TOOL_BY_ID.get(st?.tool_id);
       if (!tool) {
-        return { isError: true, content: [{ type: "text", text: `Pipeline halted at step ${i + 1}: unknown tool_id "${st.tool_id}"` }] };
+        return { isError: true, content: [{ type: "text", text: `Step ${i + 1}: unknown tool_id "${st?.tool_id}". Nothing was run.` }] };
       }
-      const isLast = i === steps.length - 1;
-      const res = await executeDropmillTool(tool, {
-        input_text: currentText,
-        input_file: currentFile,
-        input_files: currentFiles,
-        output_file: isLast ? args.output_file : undefined,
-        options: st.options,
-      });
-      if (res.ok === false) {
-        return { isError: true, content: [{ type: "text", text: `Step ${i + 1} (${tool.id}) failed: ${res.error}` }] };
-      }
-      log.push(`${tool.id}: ${res.summary || "ok"}`);
-      if (typeof res.output_text === "string") {
-        currentText = res.output_text;
-      } else if (res.output_file) {
-        currentFile = res.output_file;
-        currentFiles = [res.output_file];
-      }
+      resolved.push({ tool, options: st.options });
     }
-    return {
-      content: [
-        {
-          type: "text",
-          text: JSON.stringify({
-            pipelineStepsCompleted: steps.length,
-            log,
-            finalOutputText: currentText ?? null,
-            finalOutputFile: args.output_file ?? null,
-          }, null, 2),
-        },
-      ],
-    };
+    const { ok, error, log, ...output } = await executePipeline(resolved, args);
+    if (!ok) return { isError: true, content: [{ type: "text", text: error }] };
+    return { content: [{ type: "text", text: JSON.stringify({ pipelineStepsCompleted: steps.length, log, ...output }, null, 2) }] };
   }
 
   return { isError: true, content: [{ type: "text", text: `Unknown MCP tool: ${name}` }] };
@@ -195,12 +165,13 @@ if (process.argv.includes("--cli")) {
   if (cmd === "search") {
     console.log(JSON.stringify(searchCatalog(arg1 || ""), null, 2));
   } else if (cmd === "run" && arg1) {
-    const out = await handleToolCall("dropmill_run", { tool_id: arg1, input_text: arg2 || "" });
+    const out = await handleToolCall("dropmill_run", { tool_id: arg1, input_text: arg2 });
     console.log(out.content[0].text);
+    if (out.isError) process.exitCode = 1;
   } else {
     console.log("Usage: node mcp/server.mjs --cli <search|run> <query|tool_id> [input_text]");
   }
-  process.exit(0);
+  process.exit();
 }
 
 // Stdio JSON-RPC 2.0 MCP Server (sequentially awaits each message before EOF exit)

@@ -59,12 +59,12 @@ export function CsvStudio({
   } else if (mode === "csv-cleaner" || mode === "csv-duplicates") {
     const seen = new Set<string>();
     data = rows
-      .map((row) => row.map((v) => v.trim()))
+      .map((row) => (mode === "csv-cleaner" ? row.map((v) => v.trim()) : row))
       .filter((row) => {
         const key = JSON.stringify(row),
           duplicate = seen.has(key);
         seen.add(key);
-        return mode === "csv-cleaner" ? !duplicate : duplicate;
+        return !duplicate;
       });
   } else if (mode === "csv-missing") data = rows.filter((row) => row.some((v) => !v.trim()));
   else if (mode === "csv-sort-filter") {
@@ -92,7 +92,7 @@ export function CsvStudio({
             null,
             2,
           )
-        : Papa.unparse([fields, ...data], { escapeFormulae: true });
+        : Papa.unparse([fields, ...data], { escapeFormulae: /^(?:[=@\t\r]|[+-](?![\d.\s()-]*$))/ });
   const chart = mode === "csv-chart";
   const numeric = rows.slice(0, 100).map((row) => Number(row[col]));
   const max = Math.max(1, ...numeric.filter(Number.isFinite).map(Math.abs));

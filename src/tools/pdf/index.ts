@@ -435,7 +435,7 @@ export const CATEGORY_TOOLS: ToolMetadata[] = [
     "action": true,
     "priority": 72,
     "multiPriority": null,
-    "hint": "Double-click a page to open it. Use the tool rail to highlight, draw or add text.",
+    "hint": "Drag over words to highlight or underline them. Other PDF apps can edit the comments you save.",
     "related": [],
     "keywords": [
       "annotate",

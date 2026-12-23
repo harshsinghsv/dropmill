@@ -300,9 +300,7 @@ export function PdfProView({ meta, initialData, onPipe }: ToolComponentProps) {
                     : "Drop PDF file(s) here"
               }
               hint={
-                impl === "pdf-password"
-                  ? "Password changes are unavailable. This tool cannot protect or unlock your file."
-                  : meta.hint
+                meta.hint
               }
               onFiles={(f) => setFiles(f)}
             />
