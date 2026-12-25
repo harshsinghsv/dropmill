@@ -182,6 +182,12 @@ launch-film/  the launch film
 
 Built with React, TypeScript, Vite, pdf-lib, PDF.js, Tesseract and Transformers.js.
 
+## License
+
+Dropmill's own code is released under the [MIT License](LICENSE).
+
+Third-party parts keep their own terms: the speech and text recognition files ([notice](public/local-engine/NOTICE.txt)), the interface components in `src/registry/antuikit`, and the logos and product names of other companies.
+
 <details>
 <summary>About the commit dates</summary>
 <br>

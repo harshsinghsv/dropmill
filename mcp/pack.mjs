@@ -13,6 +13,7 @@ export function packageFiles() {
     version: root.version,
     description: "Dropmill's local file tools for AI assistants",
     homepage: "https://dropmill.cv",
+    license: root.license,
     type: "module",
     bin: { "dropmill-mcp": "mcp/server.mjs" },
     engines: { node: ">=20" },
