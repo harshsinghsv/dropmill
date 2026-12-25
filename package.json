@@ -2,6 +2,7 @@
   "name": "dropmill",
   "private": true,
   "version": "1.0.0",
+  "license": "MIT",
   "description": "Dropmill: Local-first browser toolbox with Panora squircle bento UI, multi-step pipelines, offline PWA cache, and instant Cmd+K actions.",
   "type": "module",
   "scripts": {
