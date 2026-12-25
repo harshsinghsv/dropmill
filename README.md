@@ -15,9 +15,9 @@
 <br>
 
 <a id="the-film"></a>
-<a href="launch-film/dropmill-film-silent.mp4"><img src="docs/readme/dropmill-film.webp" width="960" alt="Silent launch film: Dropmill's tools for images, PDF, design and more, then the same PDF merge done by hand and by an AI"></a>
+<a href="https://cdn.jsdelivr.net/gh/harshsinghsv/dropmill@f68c53c/launch-film/dropmill-film-silent.mp4"><img src="docs/readme/dropmill-film.webp" width="960" alt="Silent launch film: Dropmill's tools for images, PDF, design and more, then the same PDF merge done by hand and by an AI"></a>
 
-<sub>Silent highlights. <a href="launch-film/dropmill-film-silent.mp4">Watch the full 85-second film</a>.</sub>
+<sub>Silent highlights. <a href="https://cdn.jsdelivr.net/gh/harshsinghsv/dropmill@f68c53c/launch-film/dropmill-film-silent.mp4">Watch the full 85-second film</a>.</sub>
 
 </div>
 
